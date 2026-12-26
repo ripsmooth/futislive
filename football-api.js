@@ -30,6 +30,37 @@
     return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
   }
 
+  async function getGroup(competitionId, categoryId, groupId) {
+    if (!competitionId || !categoryId || !groupId) {
+      throw new Error("Sarjan, kategorian tai lohkon tunniste puuttuu.");
+    }
+    const url = new URL(API_BASE + "/getGroup");
+    url.searchParams.set("competition_id", String(competitionId));
+    url.searchParams.set("category_id", String(categoryId));
+    url.searchParams.set("group_id", String(groupId));
+    url.searchParams.set("matches", "1");
+    url.searchParams.set("timeStamp", String(Date.now()));
+
+    const response = await fetch(url.toString(), {
+      method: "GET",
+      headers: { Accept: ACCEPT },
+      mode: "cors",
+      cache: "no-store"
+    });
+    const text = await response.text();
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new Error("Lohkorajapinta ei palauttanut JSON-dataa (HTTP " + response.status + ").");
+    }
+    if (!response.ok) throw new Error("Taso getGroup vastasi HTTP " + response.status + ".");
+    if (data?.call?.status && data.call.status !== "ok") {
+      throw new Error("Taso getGroup: " + (data.call.error || data.call.status));
+    }
+    return data;
+  }
+
   async function getMatch(matchId) {
     const id = extractMatchId(matchId);
     const hashInput = "getMatch" + HASH_SEED + "&match_id=" + id;
@@ -66,6 +97,7 @@
   window.PalloliittoAPI = Object.freeze({
     extractMatchId,
     getMatch,
+    getGroup,
     acceptHeader: ACCEPT
   });
 })();

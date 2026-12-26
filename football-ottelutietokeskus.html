@@ -32,8 +32,18 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 .event{display:grid;grid-template-columns:62px 28px 1fr auto;gap:9px;align-items:center;padding:10px 0;border-bottom:1px solid #2a3e49}
 .event:last-child{border-bottom:0}.minute{font-weight:800;color:#f0d15b}.event-icon{font-size:18px}.muted{color:#9fb0bd}
 .empty{color:#91a5b2;font-size:13px;padding:15px 0}
+.history-tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.history-tools button{background:#263b49;color:#dce7ed}
+.history-tools button.active{background:#e8c547;color:#121a20}
+.match-row{display:grid;grid-template-columns:115px 1fr 85px 105px;gap:12px;align-items:center;padding:12px 9px;border-bottom:1px solid #293d49}
+.match-row:last-child{border-bottom:0}
+.match-date{font-size:12px;color:#a6b8c5}
+.match-teams{font-weight:700}
+.match-result{text-align:center;font-size:17px;font-weight:900;color:#f0d15b}
+.match-state{text-align:right;font-size:11px;color:#a6b8c5}
+.match-row.current{background:#203543;border-radius:8px}
 @media(max-width:700px){main{padding:16px 11px}.hero{gap:7px}.team strong{font-size:13px}.score{font-size:28px}.cols{grid-template-columns:1fr}.data-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:480px){.search{grid-template-columns:1fr}.search button{width:100%}.event{grid-template-columns:48px 24px 1fr}.event .chip{grid-column:3}}
+@media(max-width:480px){.search{grid-template-columns:1fr}.search button{width:100%}.event{grid-template-columns:48px 24px 1fr}.event .chip{grid-column:3}.match-row{grid-template-columns:1fr auto;gap:4px 10px}.match-date{grid-column:1}.match-teams{grid-column:1}.match-result{grid-column:2;grid-row:1/3}.match-state{grid-column:1;text-align:left}}
 </style></head>
 <body><main>
 <header><div><h1>Ottelutietokeskus</h1><p class="sub">Palloliiton Taso / TorneoPal · ottelun tiedot yhdessä näkymässä</p></div><span class="tag">JALKAPALLO</span></header>
@@ -57,12 +67,14 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
   <button data-tab="events">Tapahtumat</button>
   <button data-tab="stats">Pelaajatilastot</button>
   <button data-tab="officials">Tuomarit ja paikka</button>
+  <button data-tab="history">Joukkuehistoria</button>
 </nav>
 <section id="overview" class="tab active"></section>
 <section id="lineups" class="tab"></section>
 <section id="events" class="tab"></section>
 <section id="stats" class="tab"></section>
 <section id="officials" class="tab"></section>
+<section id="history" class="tab"></section>
 </main>
 <script>
 (() => {
@@ -92,6 +104,7 @@ function render(m){
  ];
  $("quickFacts").innerHTML=facts.map(x=>stat(x[0],x[1])).join("");
  renderOverview(m);renderLineups(m);renderEvents(m);renderStats(m);renderOfficials(m);
+ renderHistoryPlaceholder(m);
 }
 function renderOverview(m){
  const goals=(m.events||[]).filter(e=>/maali|goal/i.test((e.code||"")+" "+(e.code_fi||"")));
@@ -131,6 +144,95 @@ function renderStats(m){
  const rows=all.map(p=>`<tr><td>${esc(p.player_name||"–")}</td><td>${esc(p.team_id==m.team_A_id?teamName(m,"A"):teamName(m,"B"))}</td><td>${esc(safe(p.goals))}</td><td>${esc(safe(p.assists))}</td><td>${esc(safe(p.playing_time_min??p.playing_time))}</td><td>${esc(safe(p.warnings))}</td><td>${esc(safe(p.suspensions))}</td></tr>`);
  $("stats").innerHTML=`<div class="panel"><h2>Pelaajakohtaiset tilastot</h2>${table(rows,["Pelaaja","Joukkue","Maalit","Maalisyötöt","Peliminuutit","Keltaiset","Punaiset"])}<p class="muted">Näytetään vain otteluvastauksessa annetut pelaajatilastot. Puuttuvia arvoja ei päätellä.</p></div>`;
 }
+
+function renderHistoryPlaceholder(m){
+ const history=$("history");
+ const title=`${esc(teamName(m,"A"))} / ${esc(teamName(m,"B"))}`;
+ history.innerHTML=`<div class="panel"><h2>Joukkueen otteluhistoria</h2>
+ <p class="muted">Valitse joukkue, niin haetaan sen ottelut tämän ottelun sarjasta ja lohkosta.</p>
+ <div class="history-tools">
+ <button class="active" data-team="${esc(m.team_A_id)}">${esc(teamName(m,"A"))}</button>
+ <button data-team="${esc(m.team_B_id)}">${esc(teamName(m,"B"))}</button>
+ <button id="reloadHistory" class="secondary">Päivitä ottelut</button>
+ </div>
+ <div id="historySummary" class="data-grid"></div>
+ <div id="historyRows" class="empty">Otteluhistoriaa ei ole vielä haettu.</div>
+ <p class="muted">Ensimmäisessä toteutuksessa historia rajautuu ottelun kilpailuun, sarjaan ja lohkoon. Muiden kausien ja sarjojen historia voidaan lisätä myöhemmin.</p>
+ </div>`;
+ history.dataset.teamA=String(m.team_A_id||"");
+ history.dataset.teamB=String(m.team_B_id||"");
+ history.querySelectorAll("button[data-team]").forEach(b=>b.addEventListener("click",()=>{
+   history.querySelectorAll("button[data-team]").forEach(x=>x.classList.toggle("active",x===b));
+   loadTeamHistory(b.dataset.team);
+ }));
+ history.querySelector("#reloadHistory").addEventListener("click",()=>{
+   const selected=history.querySelector("button[data-team].active");
+   if(selected) loadTeamHistory(selected.dataset.team,true);
+ });
+}
+function extractMatches(data){
+ if(Array.isArray(data?.group?.matches)) return data.group.matches;
+ if(Array.isArray(data?.matches)) return data.matches;
+ if(Array.isArray(data?.data?.group?.matches)) return data.data.group.matches;
+ if(Array.isArray(data?.data?.matches)) return data.data.matches;
+ return [];
+}
+function matchDateFi(v){
+ if(!v)return "–";
+ const d=new Date(v+"T12:00:00");
+ return isNaN(d)?v:d.toLocaleDateString("fi-FI",{day:"numeric",month:"short",year:"numeric"});
+}
+function loadTeamHistory(teamId,force=false){
+ const m=current, rows=$("historyRows"), summary=$("historySummary");
+ if(!m||!teamId)return;
+ rows.className="empty";rows.textContent="Haetaan joukkueen otteluhistoriaa…";
+ summary.innerHTML="";
+ const key=[m.competition_id,m.category_id,m.group_id].join("|");
+ if(!force && window._historyCache?.key===key){
+   renderTeamHistory(window._historyCache.data,teamId,m);
+   return;
+ }
+ window.PalloliittoAPI.getGroup(m.competition_id,m.category_id,m.group_id).then(data=>{
+   window._historyCache={key,data};
+   renderTeamHistory(data,teamId,m);
+ }).catch(error=>{
+   rows.className="empty";rows.textContent="Otteluhistorian haku epäonnistui: "+(error.message||error);
+ });
+}
+function renderTeamHistory(data,teamId,m){
+ const rows=$("historyRows"),summary=$("historySummary");
+ const matches=extractMatches(data).filter(x=>String(x.team_A_id)===String(teamId)||String(x.team_B_id)===String(teamId));
+ matches.sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||String(b.time||"").localeCompare(String(a.time||"")));
+ const team=String(teamId)===String(m.team_A_id)?teamName(m,"A"):teamName(m,"B");
+ let played=0,wins=0,draws=0,losses=0,scored=0,conceded=0;
+ matches.forEach(x=>{
+   const isA=String(x.team_A_id)===String(teamId);
+   const own=Number(isA?x.fs_A:x.fs_B),opp=Number(isA?x.fs_B:x.fs_A);
+   if(x.fs_A===""||x.fs_B===""||!Number.isFinite(own)||!Number.isFinite(opp))return;
+   played++;scored+=own;conceded+=opp;
+   if(own>opp)wins++;else if(own===opp)draws++;else losses++;
+ });
+ summary.innerHTML=[stat("Otteluita",played),stat("Voitot",wins),stat("Tasapelit",draws),stat("Tappiot",losses),stat("Tehdyt maalit",scored),stat("Päästetyt maalit",conceded)].join("");
+ if(!matches.length){rows.className="empty";rows.textContent="Tälle joukkueelle ei löytynyt otteluita tämän ottelun lohkosta.";return;}
+ rows.className="";
+ rows.innerHTML=matches.map(x=>{
+   const isA=String(x.team_A_id)===String(teamId);
+   const opponent=isA?(x.team_B_name||"Vierasjoukkue"):(x.team_A_name||"Kotijoukkue");
+   const hasScore=x.fs_A!==""&&x.fs_B!==""&&x.fs_A!==undefined&&x.fs_B!==undefined;
+   const own=hasScore?Number(isA?x.fs_A:x.fs_B):null;
+   const opp=hasScore?Number(isA?x.fs_B:x.fs_A):null;
+   const result=hasScore?`${own} – ${opp}`:"–";
+   const status=x.status||"";
+   const current=String(x.match_id)===String(m.match_id);
+   return `<div class="match-row ${current?"current":""}">
+     <div class="match-date">${esc(matchDateFi(x.date))} ${esc((x.time||"").slice(0,5))}</div>
+     <div class="match-teams">${esc(team)} <span class="muted">– ${esc(opponent)}</span></div>
+     <div class="match-result">${esc(result)}</div>
+     <div class="match-state">${current?"Tämä ottelu":esc(status)}</div>
+   </div>`;
+ }).join("");
+}
+
 function renderOfficials(m){
  const officials=[
  ["Päätuomari",m.referee_1_name],["Toinen tuomari",m.referee_2_name],
@@ -152,7 +254,7 @@ $("fetchBtn").addEventListener("click",async()=>{
  catch(e){$("matchPanel").style.display="none";$("tabs").style.display="none";$("status").textContent="Haku epäonnistui: "+(e.message||e);$("status").className="error";}
  finally{btn.disabled=false;}
 });
-$("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-tab]");if(!b)return;document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.id===b.dataset.tab));});
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-tab]");if(!b)return;document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.id===b.dataset.tab));if(b.dataset.tab==="history"){const selected=$("history").querySelector("button[data-team].active");if(selected&&!$("historyRows").dataset.loaded){loadTeamHistory(selected.dataset.team);$("historyRows").dataset.loaded="1";}}});
 if(new URLSearchParams(location.search).has("match_id")){$("matchInput").value=new URLSearchParams(location.search).get("match_id");$("fetchBtn").click();}
 })();
 </script></body></html>

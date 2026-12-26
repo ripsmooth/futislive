@@ -65,3 +65,11 @@ Voit hakea ottelun Tason ottelulinkillä tai ottelutunnuksella. Sivulla on väli
 - Tuomarit ja paikka
 
 Ottelutietokeskus käyttää samaa `football-api.js`-tiedostoa ja suoraa `getMatch`-rajapintaa. Tietoja näytetään vain siltä osin kuin ne sisältyvät rajapinnan vastaukseen.
+
+
+## Joukkueen otteluhistoria (v0.6)
+Ottelutietokeskukseen lisättiin Joukkuehistoria-välilehti. Se hakee `getMatch`-vastauksesta kilpailun, kategorian ja lohkon tunnisteet ja käyttää `getGroup`-rajapintaa parametrilla `matches=1`.
+- Joukkueen valinta: ottelun koti- tai vierasjoukkue.
+- Ottelulista: päivämäärä, vastustaja, tulos ja ottelun tila.
+- Yhteenveto: ottelut, voitot, tasapelit, tappiot sekä tehdyt/päästetyt maalit.
+- Historia rajautuu tässä vaiheessa nykyisen ottelun kilpailuun, sarjaan ja lohkoon.
