@@ -15,7 +15,7 @@ h1{font-size:26px;margin:0 0 8px}
 .panel{background:#1b2a35;border:1px solid #344957;border-radius:12px;padding:18px;margin:14px 0}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 label{display:block;font-weight:700;font-size:13px;margin:0 0 7px}
-input{width:100%;padding:12px;border:1px solid #506576;border-radius:8px;background:#0e161e;color:#fff;font:inherit}
+input,select{width:100%;padding:12px;border:1px solid #506576;border-radius:8px;background:#0e161e;color:#fff;font:inherit}
 button{border:0;border-radius:8px;padding:11px 15px;font-weight:800;cursor:pointer;background:#e8c547;color:#101820}
 button.secondary{background:#314555;color:#fff}
 button:disabled{opacity:.5;cursor:wait}
@@ -53,7 +53,7 @@ h2{font-size:17px;margin:0 0 14px}
       <div><label for="refresh">Päivitysväli (sekuntia)</label><input id="refresh" type="number" min="3" max="60" value="5"></div>
       <div><label for="width">Leveys (pikseliä)</label><input id="width" type="number" min="350" max="1400" value="575"></div>
       <div><label for="scale">Skaalaus</label><input id="scale" type="number" min=".5" max="3" step=".1" value="1"></div>
-      <div><label for="sourceName">Grafiikka</label><input id="sourceName" value="Tulostaulu" readonly></div>
+      <div><label for="graphic">Grafiikka</label><select id="graphic"><option value="football-tulostaulu.html">Tulostaulu</option><option value="football-kokoonpanot.html">Kokoonpanot</option><option value="football-maalintekijat.html">Maalintekijät</option><option value="football-ottelutapahtumat.html">Ottelutapahtumat</option></select></div>
     </div>
     <div class="actions"><button id="generate">Luo grafiikkalinkki</button></div>
     <div id="outputs" hidden>
@@ -126,7 +126,7 @@ h2{font-size:17px;margin:0 0 14px}
       const refresh = validNumber("refresh",3,60,1);
       const width = validNumber("width",350,1400,1);
       const scale = validNumber("scale",.5,3,.1);
-      const page = new URL("football-tulostaulu.html", location.href);
+      const page = new URL($("graphic").value, location.href);
       page.search = new URLSearchParams({
         match_id: matchId,
         refresh: String(refresh),

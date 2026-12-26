@@ -32,3 +32,11 @@ Avaa GitHub Pagesissa:
 `https://KÄYTTÄJÄ.github.io/REPO/football-linkkigeneraattori.html`
 
 Liitä Tason ottelulinkki ja paina **Hae ottelun tiedot**. Generaattori näyttää ottelun joukkueet ja muodostaa tulostaulun URL-osoitteen. Kopioi OBS-selainlähteen URL.
+
+
+## Uudet grafiikat
+- `football-kokoonpanot.html`: näyttää molempien joukkueiden pelaajat ja pelinumerot.
+- `football-maalintekijat.html`: näyttää otteluun kirjatut maalit.
+- `football-ottelutapahtumat.html`: näyttää viimeisimmät tapahtumat (maalit, varoitukset jne.).
+
+Linkkigeneraattorissa voi nyt valita neljästä grafiikasta. Kaikki käyttävät samaa `football-api.js`-rajapintaa.
