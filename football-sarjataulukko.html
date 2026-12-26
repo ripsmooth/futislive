@@ -6,107 +6,221 @@
 <title>Palloliitto · Sarjataulukko</title>
 <script src="football-api.js"></script>
 <style>
-:root{color-scheme:dark;font-family:Arial,Helvetica,sans-serif}
+:root{
+  --ink:#101820;--panel:#1b2a35;--accent:#e8c547;--white:#fff;--muted:#bdc7d0;
+  --scale:1;--scale-y:1;--gfx-width:1100px;--offset-x:0px;--offset-y:0px
+}
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;min-height:100%;background:transparent;color:#f4f7f9}
-body{padding:10px}
-#graphic{width:100%;max-width:1100px;margin:0 auto;background:#101b24;border:1px solid #344957;border-radius:12px;overflow:hidden;box-shadow:0 8px 26px #0005}
-.top{padding:15px 19px 12px;background:linear-gradient(110deg,#172b38,#101b24);border-bottom:2px solid #e8c547}
-.kicker{font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:#e8c547;font-weight:800;margin-bottom:5px}
-h1{font-size:clamp(18px,3vw,27px);line-height:1.1;margin:0;font-weight:900}
-.meta{font-size:12px;color:#a9bac5;margin-top:6px}
-.table-wrap{padding:8px 12px 12px;overflow:hidden}
-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:clamp(10px,1.35vw,15px);font-variant-numeric:tabular-nums}
-th{padding:9px 5px;text-align:right;color:#9eb0bd;font-size:.78em;text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid #405563}
-th:nth-child(2),td:nth-child(2){text-align:left;width:42%}
-th:first-child,td:first-child{width:5%;text-align:center}
-td{padding:8px 5px;text-align:right;border-bottom:1px solid #263a47;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-tbody tr:last-child td{border-bottom:0}
-tbody tr:nth-child(even){background:#ffffff08}
-tbody tr.featured{background:#e8c5471c;box-shadow:inset 3px 0 #e8c547}
-tbody tr.featured td:nth-child(2){color:#ffe27a;font-weight:900}
-td.rank{color:#92a7b5;font-weight:700}
-td.points{font-weight:900;color:#f3d45a}
-.foot{padding:0 18px 12px;color:#8094a2;font-size:10px;display:flex;justify-content:space-between;gap:12px}
-#status{padding:18px;color:#aebdc8;font-size:13px;text-align:center}
-#error{color:#ff9a9a}
-@media(max-width:520px){body{padding:0}#graphic{border-radius:0;border-left:0;border-right:0}.top{padding:12px}.table-wrap{padding:5px 5px 9px}td{padding:7px 2px}th{padding:7px 2px}th:nth-child(2),td:nth-child(2){width:39%}.foot{padding:0 10px 10px}}
+html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden}
+body{font-family:Arial,Helvetica,sans-serif;color:var(--white);font-variant-numeric:tabular-nums}
+.stage{
+  position:fixed;left:calc(50% + var(--offset-x));top:calc(50% + var(--offset-y));
+  width:var(--gfx-width);max-width:none;
+  transform:translate(-50%,-50%) scale(var(--scale),var(--scale-y));
+  transform-origin:center center;filter:drop-shadow(0 4px 8px rgba(0,0,0,.3))
+}
+.heading{
+  min-height:62px;display:flex;align-items:center;justify-content:space-between;gap:18px;
+  background:var(--ink);border-bottom:4px solid var(--accent);padding:12px 20px
+}
+.heading-title{font-size:25px;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
+.competition{font-size:15px;color:var(--muted);font-weight:800;text-align:right}
+.subheading{
+  background:var(--panel);padding:9px 20px;font-size:13px;font-weight:800;color:var(--muted);
+  text-transform:uppercase;letter-spacing:.07em
+}
+table{width:100%;border-collapse:collapse;background:rgba(16,24,32,.97);table-layout:fixed}
+thead{background:var(--accent);color:var(--ink)}
+th{font-size:13px;text-transform:uppercase;letter-spacing:.04em;font-weight:900;padding:10px 9px;text-align:right;white-space:nowrap}
+th:nth-child(2){text-align:left;width:39%}
+th:first-child{width:5%;text-align:center}
+td{padding:10px 9px;border-bottom:1px solid #34434d;text-align:right;font-size:17px;font-weight:800;white-space:nowrap}
+td:nth-child(2){text-align:left;white-space:normal;overflow:hidden;text-overflow:ellipsis}
+tbody tr:nth-child(even){background:rgba(27,42,53,.96)}
+tbody tr.featured{background:#263b48;box-shadow:inset 4px 0 0 var(--accent)}
+.rank{color:var(--accent);font-weight:900;width:48px;text-align:center}
+.team{font-weight:900;text-transform:uppercase}
+.points{color:var(--accent);font-size:20px}
+.note{padding:10px 14px;background:rgba(16,24,32,.96);color:var(--muted);font-size:12px;border-top:2px solid var(--accent);display:flex;justify-content:space-between;gap:12px}
+.err{
+  position:fixed;left:8px;bottom:8px;background:rgba(16,24,32,.97);border-left:4px solid var(--accent);
+  padding:10px 14px;color:#fff;font-size:14px;max-width:calc(100vw - 16px);line-height:1.4
+}
+.hidden{display:none!important}
+.loading{text-align:center!important;padding:24px!important;color:var(--muted)}
+@media(max-width:700px){
+ .heading{min-height:48px;padding:8px 12px}.heading-title{font-size:18px}.competition{font-size:11px}
+ .subheading{padding:7px 12px;font-size:11px}th{font-size:10px;padding:7px 4px}
+ td{font-size:12px;padding:8px 4px}.points{font-size:14px}.rank{width:28px}
+ .note{font-size:10px}
+}
 </style>
 </head>
 <body>
-<section id="graphic">
-  <header class="top">
-    <div class="kicker">Sarjataulukko</div>
-    <h1 id="title">Ottelun sarja</h1>
-    <div class="meta" id="meta">Haetaan ottelun tietoja…</div>
-  </header>
-  <div id="status">Haetaan sarjataulukkoa…</div>
-  <div class="table-wrap" id="tableWrap" hidden>
-    <table aria-label="Sarjataulukko">
-      <thead><tr><th>#</th><th>Joukkue</th><th>O</th><th>V</th><th>T</th><th>H</th><th>M</th><th>P</th></tr></thead>
-      <tbody id="rows"></tbody>
-    </table>
+<div class="stage" id="stage">
+  <div class="heading">
+    <div class="heading-title">Sarjataulukko</div>
+    <div class="competition" id="competition">SPL JALKAPALLO</div>
   </div>
-  <div class="foot"><span id="updated"></span><span>O = ottelut · V = voitot · T = tasapelit · H = häviöt · P = pisteet</span></div>
-</section>
+  <div class="subheading" id="group">Haetaan ottelun sarjaa…</div>
+  <table aria-label="Ottelun sarjataulukko">
+    <thead>
+      <tr>
+        <th>Sij.</th><th>Joukkue</th><th>O</th><th>V</th><th>T</th><th>H</th>
+        <th>TM</th><th>PM</th><th>ME</th><th>P</th>
+      </tr>
+    </thead>
+    <tbody id="rows">
+      <tr><td class="loading" colspan="10">Haetaan sarjataulukkoa…</td></tr>
+    </tbody>
+  </table>
+  <div class="note">
+    <span id="note">Ottelun joukkueet korostetaan taulukossa.</span>
+    <span id="updated">–</span>
+  </div>
+</div>
+<div id="error" class="err hidden"></div>
 <script>
 (() => {
+  "use strict";
   const $ = id => document.getElementById(id);
-  const params = new URLSearchParams(location.search);
-  const matchId = params.get("match_id");
-  const refresh = Math.max(5, Math.min(120, Number(params.get("refresh")) || 30));
-  const width = Math.max(350, Math.min(1400, Number(params.get("width")) || 900));
-  const scale = Math.max(.5, Math.min(3, Number(params.get("scale")) || 1));
-  $("graphic").style.width = width + "px";
-  $("graphic").style.zoom = scale;
-
+  const q = new URLSearchParams(location.search);
+  const matchId = q.get("match_id") || q.get("ottelu") || "";
+  const refreshMs = Math.max(10000, Math.min(120000, Number(q.get("refresh") || 30000)));
+  const apiBase = q.get("api_base") || "";
+  const width = Math.max(500, Math.min(2400, Number(q.get("width") || 1100)));
+  const preferredScale = Math.max(.5, Math.min(2.5, Number(q.get("scale") || 1.5)));
+  const offsetX = Number.isFinite(Number(q.get("offsetX"))) ? Number(q.get("offsetX") || 0) : 0;
+  const offsetY = Number.isFinite(Number(q.get("offsetY"))) ? Number(q.get("offsetY") || 0) : 0;
+  const requestedHeight = q.has("height") ? Math.max(40, Math.min(2160, Number(q.get("height")) || 40)) : null;
   let match = null;
-  let timer = null;
-  const esc = value => String(value ?? "–").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const val = (obj, keys) => { for (const k of keys) if (obj?.[k] !== undefined && obj[k] !== null && obj[k] !== "") return obj[k]; return "–"; };
+  let busy = false;
 
-  function showError(message) {
-    $("status").hidden = false;
-    $("status").innerHTML = '<span id="error">' + esc(message) + '</span>';
-    $("tableWrap").hidden = true;
+  document.documentElement.style.setProperty("--gfx-width", width + "px");
+  document.documentElement.style.setProperty("--offset-x", offsetX + "px");
+  document.documentElement.style.setProperty("--offset-y", offsetY + "px");
+
+  const esc = value => String(value ?? "—").replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+  const number = value => {
+    if (value === null || value === undefined || value === "") return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  };
+  const field = (obj, keys, fallback = "—") => {
+    for (const key of keys) {
+      if (obj?.[key] !== undefined && obj[key] !== null && obj[key] !== "") return obj[key];
+    }
+    return fallback;
+  };
+  const showError = message => {
+    $("error").textContent = "Sarjataulukko: " + message;
+    $("error").classList.remove("hidden");
+    $("note").textContent = "Sarjataulukon tietolähde ei ole käytettävissä.";
+  };
+  const clearError = () => $("error").classList.add("hidden");
+
+  function fitToViewport() {
+    const stage = $("stage");
+    const naturalWidth = stage.offsetWidth;
+    const naturalHeight = stage.offsetHeight;
+    if (!naturalWidth || !naturalHeight) return;
+    const desiredWidth = naturalWidth * preferredScale;
+    const desiredHeight = naturalHeight * preferredScale * (requestedHeight ? requestedHeight/naturalHeight : 1);
+    const availableWidth = Math.max(120, window.innerWidth - 32 - Math.abs(offsetX)*2);
+    const availableHeight = Math.max(120, window.innerHeight - 32 - Math.abs(offsetY)*2);
+    const autoFit = Math.min(1, availableWidth/desiredWidth, availableHeight/desiredHeight);
+    document.documentElement.style.setProperty("--scale", String(preferredScale*autoFit));
+    document.documentElement.style.setProperty("--scale-y", String(preferredScale*autoFit*(requestedHeight ? requestedHeight/naturalHeight : 1)));
   }
-  async function loadTable() {
+  if ("ResizeObserver" in window) {
+    const observer = new ResizeObserver(() => requestAnimationFrame(fitToViewport));
+    observer.observe($("stage"));
+  }
+  window.addEventListener("resize", fitToViewport);
+
+  function renderTable(data) {
+    const group = data?.group || data?.data?.group || data;
+    const teams = group?.teams || [];
+    if (!Array.isArray(teams) || !teams.length) {
+      throw new Error("Tason vastauksesta ei löytynyt tämän lohkon joukkueita.");
+    }
+    $("competition").textContent =
+      (match.competition_name || group.competition_name || "SPL JALKAPALLO");
+    $("group").textContent =
+      [match.category_name || group.category_name, match.group_name || group.group_name]
+      .filter(Boolean).join(" · ") || "SARJATAULUKKO";
+
+    const matchIds = [match.team_A_id, match.team_B_id].filter(Boolean).map(String);
+    const matchNames = [match.team_A_name, match.team_B_name].filter(Boolean)
+      .map(x => String(x).trim().toLocaleLowerCase("fi-FI"));
+    const ordered = [...teams].sort((a,b) =>
+      (number(a.current_standing) ?? 999) - (number(b.current_standing) ?? 999)
+    );
+
+    $("rows").innerHTML = ordered.map((team, index) => {
+      const teamId = String(team.team_id || "");
+      const teamName = String(team.team_name || "Tuntematon joukkue");
+      const featured = matchIds.includes(teamId) ||
+        matchNames.includes(teamName.trim().toLocaleLowerCase("fi-FI"));
+      const rank = number(team.current_standing) ?? index + 1;
+      const played = field(team, ["matches_played"]);
+      const wins = field(team, ["matches_won"]);
+      const draws = field(team, ["matches_tied","matches_drawn"]);
+      const losses = field(team, ["matches_lost"]);
+      const goalsFor = number(team.goals_for);
+      const goalsAgainst = number(team.goals_against);
+      const goalDifference = number(team.goals_diff) ??
+        (goalsFor !== null && goalsAgainst !== null ? goalsFor-goalsAgainst : null);
+      return `<tr class="${featured ? "featured" : ""}">
+        <td class="rank">${esc(rank)}</td>
+        <td class="team" title="${esc(teamName)}">${esc(teamName)}</td>
+        <td>${esc(played)}</td><td>${esc(wins)}</td><td>${esc(draws)}</td><td>${esc(losses)}</td>
+        <td>${esc(goalsFor ?? "—")}</td><td>${esc(goalsAgainst ?? "—")}</td>
+        <td>${goalDifference === null ? "—" : (goalDifference > 0 ? "+" : "") + esc(goalDifference)}</td>
+        <td class="points">${esc(field(team,["points"]))}</td>
+      </tr>`;
+    }).join("");
+
+    $("note").textContent = "Ottelun joukkueet on korostettu. Tiedot: TorneoPal.";
+    $("updated").textContent = "Päivitetty " + new Date().toLocaleTimeString("fi-FI",{hour:"2-digit",minute:"2-digit"});
+    clearError();
+    requestAnimationFrame(fitToViewport);
+  }
+
+  async function load() {
+    if (busy) return;
+    busy = true;
     try {
       if (!match) {
         if (!matchId) throw new Error("Ottelutunnus puuttuu linkistä.");
         match = await PalloliittoAPI.getMatch(matchId);
-        $("title").textContent = match.competition_name || match.category_name || "Ottelun sarjataulukko";
-        $("meta").textContent = [match.category_name, match.group_name].filter(Boolean).join(" · ");
+        $("competition").textContent = match.competition_name || "SPL JALKAPALLO";
+        $("group").textContent = [match.category_name, match.group_name].filter(Boolean).join(" · ");
       }
-      const data = await PalloliittoAPI.getGroup(match.competition_id, match.category_id, match.group_id);
-      const teams = data?.group?.teams || data?.data?.group?.teams || data?.teams || [];
-      if (!Array.isArray(teams) || !teams.length) throw new Error("Sarjataulukkoa ei löytynyt tämän ottelun sarjasta.");
-      const playing = [match.team_A_id, match.team_B_id].filter(Boolean).map(String);
-      const sorted = [...teams].sort((a,b) => Number(a.current_standing || 999) - Number(b.current_standing || 999));
-      $("rows").innerHTML = sorted.map((t,i) => {
-        const featured = playing.includes(String(t.team_id || ""));
-        const goals = esc(val(t,["goals_for"])) + "–" + esc(val(t,["goals_against"]));
-        return `<tr class="${featured ? "featured" : ""}">
-          <td class="rank">${esc(val(t,["current_standing"])) === "–" ? i+1 : esc(t.current_standing)}</td>
-          <td title="${esc(t.team_name)}">${esc(t.team_name)}</td>
-          <td>${esc(val(t,["matches_played"]))}</td>
-          <td>${esc(val(t,["matches_won"]))}</td>
-          <td>${esc(val(t,["matches_tied","matches_drawn"]))}</td>
-          <td>${esc(val(t,["matches_lost"]))}</td>
-          <td>${goals}</td>
-          <td class="points">${esc(val(t,["points"]))}</td>
-        </tr>`;
-      }).join("");
-      $("status").hidden = true;
-      $("tableWrap").hidden = false;
-      $("updated").textContent = "Päivitetty " + new Date().toLocaleTimeString("fi-FI",{hour:"2-digit",minute:"2-digit"});
+      const data = await PalloliittoAPI.getGroup(
+        match.competition_id, match.category_id, match.group_id, apiBase
+      );
+      renderTable(data);
     } catch (error) {
-      showError(error.message || String(error));
+      const message = error?.message || String(error);
+      if (/HTTP 403|403/i.test(message)) {
+        showError("Tason getGroup-rajapinta vaatii palvelinpuolen API-avaimen. Aseta TASO_API_KEY palvelimelle; älä lisää avainta tähän selaingrafiikkaan.");
+      } else if (/404|ei ole julkaistu|välityspiste/i.test(message)) {
+        showError("Sarjataulukon palvelinpuolen API-välityspistettä ei ole käytössä. Pelkkä GitHub Pages ei voi säilyttää Tason API-avainta turvallisesti.");
+      } else {
+        showError(message);
+      }
+    } finally {
+      busy = false;
     }
   }
-  loadTable();
-  timer = setInterval(loadTable, refresh * 1000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) loadTable(); });
+
+  load();
+  setInterval(load, refreshMs);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+  requestAnimationFrame(fitToViewport);
 })();
 </script>
 </body>

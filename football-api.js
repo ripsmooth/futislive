@@ -30,20 +30,22 @@
     return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
   }
 
-  async function getGroup(competitionId, categoryId, groupId) {
+  async function getGroup(competitionId, categoryId, groupId, apiBase = "") {
     if (!competitionId || !categoryId || !groupId) {
       throw new Error("Sarjan, kategorian tai lohkon tunniste puuttuu.");
     }
-    const url = new URL(API_BASE + "/getGroup");
+
+    // Tason getGroup vaatii API-avaimen. Kutsu tehdään palvelinpuolen välityspisteen kautta.
+    const base = apiBase
+      ? new URL(apiBase.endsWith("/") ? apiBase : apiBase + "/")
+      : new URL(".", location.href);
+    const url = new URL("api/palloliitto-standings", base);
     url.searchParams.set("competition_id", String(competitionId));
     url.searchParams.set("category_id", String(categoryId));
     url.searchParams.set("group_id", String(groupId));
-    url.searchParams.set("matches", "1");
-    url.searchParams.set("timeStamp", String(Date.now()));
 
     const response = await fetch(url.toString(), {
       method: "GET",
-      headers: { Accept: ACCEPT },
       mode: "cors",
       cache: "no-store"
     });
@@ -52,9 +54,14 @@
     try {
       data = JSON.parse(text);
     } catch {
-      throw new Error("Lohkorajapinta ei palauttanut JSON-dataa (HTTP " + response.status + ").");
+      if (response.status === 404) {
+        throw new Error("Sarjataulukon palvelinrajapintaa ei ole julkaistu. Tarvitaan palvelinpuolen API-välityspiste.");
+      }
+      throw new Error("Sarjataulukon välityspiste ei palauttanut JSON-dataa (HTTP " + response.status + ").");
     }
-    if (!response.ok) throw new Error("Taso getGroup vastasi HTTP " + response.status + ".");
+    if (!response.ok) {
+      throw new Error(data?.error || "Sarjataulukon haku epäonnistui (HTTP " + response.status + ").");
+    }
     if (data?.call?.status && data.call.status !== "ok") {
       throw new Error("Taso getGroup: " + (data.call.error || data.call.status));
     }

@@ -78,3 +78,22 @@ Ottelutietokeskukseen lisättiin Joukkuehistoria-välilehti. Se hakee `getMatch`
 ### Sarjataulukko-grafiikka
 
 `football-sarjataulukko.html` hakee ottelun tiedoista kilpailun, kategorian ja lohkon tunnisteet ja näyttää kyseisen lohkon sarjataulukon. Ottelun molemmat joukkueet korostetaan. Grafiikka päivittyy oletuksena 30 sekunnin välein ja toimii linkillä `?match_id=OTTELUTUNNUS&refresh=30&width=900&scale=1`.
+
+
+## v0.8 – Sarjataulukon ulkoasu ja rajapinnan korjaus
+
+Sarjataulukko käyttää nyt samaa grafiikkakieltä kuin käyttäjän salibandypaketin `salibandy-sarjataulukko.html`:
+- läpinäkyvä OBS-tausta, keskitetty skaalautuva grafiikka
+- tumma `#101820` / `#1b2a35` pohja, keltainen `#e8c547` korostus
+- keltainen sarakeotsikkorivi, vahvat isot kirjainmuodot ja suorakulmaiset paneelit
+- ottelun joukkueet korostetaan taulukossa.
+
+### Taso API -avaimen vaatimus
+
+Tason virallisen API-ohjeen mukaan `getGroup` vaatii `api_key`-avaimen. Avainta ei saa upottaa selainkoodiin. Siksi uusi `api/palloliitto-standings.js` on palvelinpuolen välityspiste:
+- määritä palvelun ympäristömuuttuja `TASO_API_KEY`
+- tarvittaessa määritä `TASO_API_BASE` (oletus `https://spl.torneopal.net/taso/rest`)
+- GitHub Pages palvelee edelleen staattiset grafiikat, mutta sarjataulukon tietohaku tarvitsee erikseen julkaistun palvelinpuolen API:n
+- eri verkkotunnuksella toimivalle API:lle anna grafiikkalinkkiin `api_base=https://OMA-API-OSOITE/` ja salli grafiikkasivun alkuperä CORS-asetuksissa (`CORS_ORIGIN`).
+
+**Huom:** v0.8:n HTML- ja JavaScript-rakenne on tarkistettu, mutta oikeaa Taso `api_key`-avainta ei ole tässä testissä käytettävissä. Siksi sarjataulukon live-dataa ei ole voitu varmistaa päästä päähän.
