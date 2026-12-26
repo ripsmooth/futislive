@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Palloliitto · Grafiikkalinkkien generaattori</title>
+<script src="football-api.js"></script>
+<style>
+:root{color-scheme:dark;font-family:Arial,Helvetica,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#101820;color:#f3f6f8}
+main{max-width:920px;margin:28px auto;padding:20px}
+h1{font-size:26px;margin:0 0 8px}
+.intro{color:#bac6d0;line-height:1.5;margin:0 0 22px}
+.panel{background:#1b2a35;border:1px solid #344957;border-radius:12px;padding:18px;margin:14px 0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+label{display:block;font-weight:700;font-size:13px;margin:0 0 7px}
+input{width:100%;padding:12px;border:1px solid #506576;border-radius:8px;background:#0e161e;color:#fff;font:inherit}
+button{border:0;border-radius:8px;padding:11px 15px;font-weight:800;cursor:pointer;background:#e8c547;color:#101820}
+button.secondary{background:#314555;color:#fff}
+button:disabled{opacity:.5;cursor:wait}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:13px}
+.result{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;color:#c7d2dc}
+.pill{display:inline-block;border-radius:20px;background:#263b49;padding:5px 10px;font-size:12px}
+.output{display:flex;gap:8px;margin:9px 0}
+.output input{flex:1;min-width:0;font-size:13px}
+h2{font-size:17px;margin:0 0 14px}
+.note{font-size:12px;color:#9eafbc;line-height:1.5}
+#message{font-size:14px;margin-top:12px;min-height:20px}
+.good{color:#7de0a1}.bad{color:#ff9292}
+@media(max-width:600px){main{padding:14px}.grid{grid-template-columns:1fr}.output{display:block}.output button{margin-top:7px}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Palloliitto – grafiikkalinkkien generaattori</h1>
+  <p class="intro">Liitä Tason ottelulinkki. Generaattori tarkistaa ottelun tiedot ja muodostaa OBS-selainlähteen URL-osoitteen.</p>
+
+  <section class="panel">
+    <label for="matchUrl">Tason ottelulinkki tai ottelutunnus</label>
+    <input id="matchUrl" value="https://tulospalvelu.palloliitto.fi/match/4412568/" placeholder="https://tulospalvelu.palloliitto.fi/match/1234567/">
+    <div class="actions">
+      <button id="load">Hae ottelun tiedot</button>
+      <button id="clear" class="secondary">Tyhjennä</button>
+    </div>
+    <div id="message" aria-live="polite"></div>
+    <div id="matchInfo" class="result"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Tulostaulun asetukset</h2>
+    <div class="grid">
+      <div><label for="refresh">Päivitysväli (sekuntia)</label><input id="refresh" type="number" min="3" max="60" value="5"></div>
+      <div><label for="width">Leveys (pikseliä)</label><input id="width" type="number" min="350" max="1400" value="575"></div>
+      <div><label for="scale">Skaalaus</label><input id="scale" type="number" min=".5" max="3" step=".1" value="1"></div>
+      <div><label for="sourceName">Grafiikka</label><input id="sourceName" value="Tulostaulu" readonly></div>
+    </div>
+    <div class="actions"><button id="generate">Luo grafiikkalinkki</button></div>
+    <div id="outputs" hidden>
+      <label for="overlayUrl" style="margin-top:18px">OBS-selainlähteen URL</label>
+      <div class="output"><input id="overlayUrl" readonly><button data-copy="overlayUrl">Kopioi</button></div>
+      <label for="browserUrl">Linkki selaimessa avattavaksi</label>
+      <div class="output"><input id="browserUrl" readonly><button data-copy="browserUrl">Kopioi</button></div>
+      <p class="note">Lisää OBS:ssa uusi selainlähde ja liitä ensimmäinen osoite URL-kenttään. Käytä lähteen mittoina esimerkiksi 1920 × 1080; grafiikka sijoittuu vasempaan yläkulmaan.</p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Projektin tiedostot</h2>
+    <div class="result"><span class="pill">football-api.js</span><span class="pill">football-tulostaulu.html</span><span class="pill">football-linkkigeneraattori.html</span></div>
+    <p class="note">Tällä hetkellä generaattori luo toimivan tulostaululinkin. Muut grafiikat lisätään samaan generaattoriin sitä mukaa, kun niiden omat overlay-sivut valmistuvat.</p>
+  </section>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let matchId = "";
+  let matchData = null;
+
+  function setMessage(text, kind="") {
+    $("message").textContent = text;
+    $("message").className = kind;
+  }
+  function validNumber(id,min,max,step) {
+    const n = Number($(id).value);
+    if (!Number.isFinite(n) || n < min || n > max) throw new Error($(id).previousElementSibling.textContent + ": sallitut arvot " + min + "–" + max + ".");
+    if (step === 1 && !Number.isInteger(n)) throw new Error("Anna kokonaisluku kenttään " + id + ".");
+    return n;
+  }
+
+  $("load").addEventListener("click", async () => {
+    const btn = $("load");
+    btn.disabled = true;
+    $("matchInfo").textContent = "";
+    setMessage("Haetaan ottelun tietoja…");
+    try {
+      matchId = window.PalloliittoAPI.extractMatchId($("matchUrl").value);
+      matchData = await window.PalloliittoAPI.getMatch(matchId);
+      const a = matchData.team_A_name || matchData.club_A_name || "Kotijoukkue";
+      const b = matchData.team_B_name || matchData.club_B_name || "Vierasjoukkue";
+      $("matchInfo").innerHTML = "";
+      const info = document.createElement("span");
+      info.className = "pill";
+      info.textContent = a + " – " + b;
+      const score = document.createElement("span");
+      score.className = "pill";
+      score.textContent = (matchData.fs_A ?? "–") + " – " + (matchData.fs_B ?? "–");
+      const comp = document.createElement("span");
+      comp.className = "pill";
+      comp.textContent = matchData.competition_name || matchData.category_name || "Ottelu " + matchId;
+      $("matchInfo").append(info, score, comp);
+      setMessage("Ottelu löytyi. Voit luoda grafiikkalinkin.", "good");
+      $("generate").click();
+    } catch (e) {
+      matchId = "";
+      matchData = null;
+      setMessage("Virhe: " + (e.message || e), "bad");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $("generate").addEventListener("click", () => {
+    try {
+      if (!matchId) matchId = window.PalloliittoAPI.extractMatchId($("matchUrl").value);
+      const refresh = validNumber("refresh",3,60,1);
+      const width = validNumber("width",350,1400,1);
+      const scale = validNumber("scale",.5,3,.1);
+      const page = new URL("football-tulostaulu.html", location.href);
+      page.search = new URLSearchParams({
+        match_id: matchId,
+        refresh: String(refresh),
+        width: String(width),
+        scale: String(scale)
+      }).toString();
+      $("overlayUrl").value = page.toString();
+      $("browserUrl").value = page.toString();
+      $("outputs").hidden = false;
+      setMessage("Grafiikkalinkki luotu.", "good");
+    } catch (e) {
+      setMessage("Virhe: " + (e.message || e), "bad");
+    }
+  });
+
+  document.querySelectorAll("[data-copy]").forEach(button => {
+    button.addEventListener("click", async () => {
+      const field = $(button.dataset.copy);
+      try {
+        await navigator.clipboard.writeText(field.value);
+        const old = button.textContent;
+        button.textContent = "Kopioitu!";
+        setTimeout(() => button.textContent = old, 1200);
+      } catch {
+        field.focus(); field.select();
+        setMessage("Automaattinen kopiointi ei onnistunut. URL on valittu – kopioi Ctrl+C:llä.", "bad");
+      }
+    });
+  });
+
+  $("clear").addEventListener("click", () => {
+    $("matchUrl").value = "";
+    $("matchInfo").textContent = "";
+    $("outputs").hidden = true;
+    matchId = ""; matchData = null;
+    setMessage("Kentät tyhjennetty.");
+  });
+})();
+</script>
+</body>
+</html>

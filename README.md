@@ -3,6 +3,7 @@
 ## Sisältö
 - `football-api.js`: suora selainhaku Palloliiton Taso / TorneoPal `getMatch`-rajapintaan.
 - `football-tulostaulu.html`: ensimmäinen OBS-selainlähteeseen tarkoitettu tulostaulu.
+- `football-linkkigeneraattori.html`: ottelulinkin tarkistus ja tulostaulun URL-generaattori.
 
 ## Käyttö
 Julkaise molemmat tiedostot samaan GitHub Pages -kansioon. Lisää OBS Browser Source -osoitteeksi esimerkiksi:
@@ -24,3 +25,10 @@ Esimerkki:
 - API:n Accept-otsake ja hash-siemen perustuvat käyttäjän Palloliiton selaimesta tarkistamiin tietoihin.
 - Tämä versio käyttää `getMatch`-vastausta. Live-tuloksen ja kellon tarkempi logiikka voidaan täsmentää testien perusteella.
 - GitHub Pages edellyttää HTTPS-yhteyttä Web Crypto APIa varten.
+
+
+## Linkkigeneraattori
+Avaa GitHub Pagesissa:
+`https://KÄYTTÄJÄ.github.io/REPO/football-linkkigeneraattori.html`
+
+Liitä Tason ottelulinkki ja paina **Hae ottelun tiedot**. Generaattori näyttää ottelun joukkueet ja muodostaa tulostaulun URL-osoitteen. Kopioi OBS-selainlähteen URL.
