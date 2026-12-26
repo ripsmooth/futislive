@@ -151,3 +151,14 @@ Tulostaulun pelikello ei enää odota seuraavaa API-vastausta ennen näytön pä
 - Jos verkkoyhteys katkeaa hetkeksi, kello jatkaa viimeisestä tunnetusta ajasta; se korjataan, kun API-yhteys palautuu.
 
 Tason hakuväli määräytyy edelleen tulostaulun `refresh`-parametrista (oletus 5 sekuntia, minimi 3 sekuntia). Näytön pelikello päivittyy paikallisesti 250 millisekunnin välein, joten sekuntilukema vaihtuu normaalisti kerran sekunnissa.
+
+
+## v1.7 – Vaihtojen ilmoittaminen tulostaulun alla
+
+Tulostaulun alle lisätään vaihtoilmoitus, kun Tason ottelutietoihin kirjataan uusi pelaajavaihto. Tiedot luetaan ensisijaisesti `substitution_events`-taulukosta ja lisäksi `events`-taulukon vaihto-/substitution-tapahtumista.
+
+- Uudet vaihdot näkyvät tulostaulun alla enintään 15 sekuntia. Korkeintaan kolme tuoreinta vaihtoa näytetään samanaikaisesti.
+- Ilmoituksessa näkyvät ottelun peliaika, joukkue sekä vaihtoon liittyvät pelaajat ja pelinumerot, jos Taso palauttaa ne.
+- Jos rajapinta antaa erilliset sisään/ulos-kentät, ne näytetään merkinnöillä SISÄÄN ja ULOS. Jos rajapinta antaa vain yleiset kahden pelaajan tiedot, ne näytetään neutraalina vaihtoparina (↔), jotta pelaajien suuntaa ei arvata.
+- Sivun ensimmäisen haun aikana jo olemassa olevia vaihtoja ei näytetä uutena ilmoituksena. Näin vanhat vaihdot eivät ilmesty ruutuun, kun grafiikka käynnistetään kesken ottelun.
+- Tason otteluvastauksen dokumentaatio ilmoittaa `substitution_events`-kentän taulukoksi, mutta ei määrittele sen sisäisiä kenttiä. Siksi tunnistus huomioi sekä erilliset sisään/ulos-kentät että yleisen kahden pelaajan tapahtumamuodon.

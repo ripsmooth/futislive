@@ -12,6 +12,19 @@ html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden
 body{font-family:Arial,Helvetica,sans-serif;color:var(--white);font-variant-numeric:tabular-nums}
 .stage{position:fixed;left:var(--x,0px);top:var(--y,0px);width:var(--score-width);max-width:calc(100vw - 8px);transform:scale(var(--scale));transform-origin:top left;filter:drop-shadow(0 4px 8px rgba(0,0,0,.32))}
 .scorebug{width:100%;background:var(--ink);overflow:hidden}
+.substitutions{width:100%;display:flex;flex-direction:column;background:#1b2a35;border-top:1px solid #405461}
+.substitutions[hidden]{display:none!important}
+.sub-row{display:grid;grid-template-columns:38px 82px minmax(0,1fr);align-items:center;gap:7px;min-height:28px;padding:4px 8px;border-bottom:1px solid rgba(255,255,255,.08);background:#1b2a35}
+.sub-time{color:var(--accent);font-size:11px;font-weight:900;white-space:nowrap}
+.sub-team{min-width:0;color:#d9e0e6;font-size:9px;font-weight:900;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub-players{min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.sub-player{display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap;overflow:hidden;font-size:10px;font-weight:700}
+.sub-player.in{color:#b6e3bd}
+.sub-player.out{color:#f0b2b2}
+.sub-label{flex:0 0 auto;font-size:8px;font-weight:900;letter-spacing:.25px}
+.sub-name{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.sub-pair{min-width:0;overflow:hidden;text-overflow:ellipsis;color:#f1f3f5;font-size:10px;font-weight:700;white-space:nowrap}
+.sub-pair .sub-arrow{color:var(--accent);padding:0 4px}
 .main{height:58px;display:grid;grid-template-columns:minmax(0,1fr) 112px minmax(0,1fr) 78px;background:var(--ink)}
 .team{min-width:0;display:flex;align-items:center;gap:7px;padding:4px 8px;background:#141d25}
 .team.away{justify-content:flex-end;text-align:right}
@@ -30,7 +43,7 @@ body{font-family:Arial,Helvetica,sans-serif;color:var(--white);font-variant-nume
 .meta span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .error{position:fixed;left:8px;bottom:8px;max-width:calc(100vw - 16px);background:rgba(16,24,32,.96);border-left:4px solid #e8c547;padding:9px 12px;color:#fff;font-size:13px}
 .hidden{display:none!important}
-@media(max-width:480px){.main{height:48px;grid-template-columns:minmax(0,1fr) 78px minmax(0,1fr) 60px}.team{gap:4px;padding:3px}.logo,.fallback{width:34px;height:34px;flex-basis:34px}.name{font-size:12px}.score{font-size:19px}.clock{font-size:13px}.status{font-size:8px}.meta{font-size:9px}}
+@media(max-width:480px){.sub-row{grid-template-columns:32px 64px minmax(0,1fr);gap:4px;padding:3px 5px;min-height:25px}.sub-team{font-size:8px}.sub-players{gap:4px}.sub-player{font-size:8px;gap:2px}.sub-label{font-size:7px}.sub-pair{font-size:9px}.main{height:48px;grid-template-columns:minmax(0,1fr) 78px minmax(0,1fr) 60px}.team{gap:4px;padding:3px}.logo,.fallback{width:34px;height:34px;flex-basis:34px}.name{font-size:12px}.score{font-size:19px}.clock{font-size:13px}.status{font-size:8px}.meta{font-size:9px}}
 </style>
 </head>
 <body>
@@ -43,6 +56,7 @@ body{font-family:Arial,Helvetica,sans-serif;color:var(--white);font-variant-nume
       <div class="info"><div id="status" class="status">OTTELU</div><div id="clock" class="clock">--:--</div></div>
     </div>
     <div class="meta"><span id="competition">PALLOLIITTO</span><span id="venue"> </span></div>
+    <div id="substitutions" class="substitutions" hidden aria-live="polite" aria-label="Ottelun viimeisimmät vaihdot"></div>
   </div>
 </div>
 <div id="error" class="error hidden"></div>
@@ -320,6 +334,208 @@ body{font-family:Arial,Helvetica,sans-serif;color:var(--white);font-variant-nume
     element.setAttribute("aria-label", teamName + ": " + label);
   }
 
+  // Vaihtotapahtumat näytetään tulostaulun alla uutismaisena ilmoituksena.
+  // Näytetään vain sivun avaamisen jälkeen havaitut uudet vaihdot, jotta
+  // vanhat ottelutapahtumat eivät ilmesty OBS-kuvaan uudelleen.
+  const substitutionState = {
+    initialized: false,
+    seen: new Set(),
+    active: []
+  };
+  const SUBSTITUTION_VISIBLE_MS = 15000;
+  const SUBSTITUTION_MAX_VISIBLE = 3;
+
+  function firstValue(object, keys) {
+    for (const key of keys) {
+      const value = object?.[key];
+      if (value !== undefined && value !== null && String(value).trim() !== "") return value;
+    }
+    return "";
+  }
+
+  function objectPlayerName(value) {
+    if (value && typeof value === "object") {
+      return firstValue(value, ["player_name", "name", "full_name", "display_name"]);
+    }
+    return value;
+  }
+
+  function buildLineupPlayerMap(match) {
+    const map = new Map();
+    for (const player of (Array.isArray(match.lineups) ? match.lineups : [])) {
+      const id = String(player?.player_id || "");
+      if (!id) continue;
+      map.set(id, {
+        name: String(player.player_name || [player.first_name, player.last_name].filter(Boolean).join(" ") || ""),
+        number: String(player.shirt_number || "")
+      });
+    }
+    return map;
+  }
+
+  function playerDetails(row, lineupMap, role) {
+    const isIn = role === "in";
+    const nameKeys = isIn
+      ? ["player_in_name", "player_name_in", "incoming_player_name", "player_on_name", "substitute_player_name", "substitute_name", "player_entering_name", "name_in", "player_2_name", "player2_name"]
+      : ["player_out_name", "player_name_out", "outgoing_player_name", "player_off_name", "player_leaving_name", "replaced_player_name", "player_substituted_name", "name_out", "player_1_name", "player_name", "player1_name"];
+    const numberKeys = isIn
+      ? ["shirt_in_number", "shirt_number_in", "player_in_shirt_number", "shirt_on_number", "substitute_shirt_number", "shirt_2_number", "player_2_shirt_number"]
+      : ["shirt_out_number", "shirt_number_out", "player_out_shirt_number", "shirt_off_number", "player_shirt_number", "shirt_number", "player_1_shirt_number", "player1_shirt_number"];
+    const idKeys = isIn
+      ? ["player_in_id", "player_id_in", "incoming_player_id", "player_on_id", "substitute_player_id", "substitute_id", "player_entering_id", "player_2_id"]
+      : ["player_out_id", "player_id_out", "outgoing_player_id", "player_off_id", "replaced_player_id", "player_substituted_id", "player_1_id", "player_id"];
+    const objectKeys = isIn ? ["player_in", "player_on", "substitute", "incoming_player", "player_entering", "player_2"] : ["player_out", "player_off", "outgoing_player", "replaced_player", "player_leaving", "player_1"];
+
+    let name = objectPlayerName(firstValue(row, nameKeys));
+    let number = firstValue(row, numberKeys);
+    const nested = firstValue(row, objectKeys);
+    if (nested && typeof nested === "object") {
+      name = name || objectPlayerName(nested);
+      number = number || firstValue(nested, ["shirt_number", "number", "shirt"]);
+    }
+    const playerId = String(firstValue(row, idKeys) || "");
+    const fromLineup = playerId ? lineupMap.get(playerId) : null;
+    name = String(name || fromLineup?.name || "").trim();
+    number = String(number || fromLineup?.number || "").trim();
+    return { name, number, id: playerId };
+  }
+
+  function substitutionTeamSide(row, match) {
+    const teamId = String(row.team_id || row.team_id_1 || "");
+    if (teamId && String(match.team_A_id || "") === teamId) return "A";
+    if (teamId && String(match.team_B_id || "") === teamId) return "B";
+    const side = String(row.team || row.team_side || row.home_away || row.kotivieras || "").toLowerCase();
+    if (["a", "koti", "home", "1"].includes(side)) return "A";
+    if (["b", "vieras", "away", "2"].includes(side)) return "B";
+    return "";
+  }
+
+  function isSubstitutionEvent(row) {
+    const text = [row.code, row.code_fi, row.code_en, row.code_sv, row.event_type,
+      row.description, row.description_text, row.note, row.type]
+      .filter(Boolean).join(" ").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    return /vaihto|substitut|substitution|\bsub\b|pelaajavaihto|pelaajan vaihto|wechsel/.test(text);
+  }
+
+  function substitutionTime(row) {
+    const raw = String(firstValue(row, ["time", "event_time", "clock", "time_mmss"]) || "").trim();
+    if (raw) {
+      if (/^\d{1,3}:00$/.test(raw)) return raw.split(":")[0] + "'";
+      return raw.endsWith("'") ? raw : raw;
+    }
+    const minute = firstValue(row, ["time_min", "minute", "event_minute"]);
+    if (minute !== "" && Number.isFinite(Number(minute))) return String(Math.floor(Number(minute))) + "'";
+    const seconds = firstValue(row, ["time_sec", "event_time_sec"]);
+    if (seconds !== "" && Number.isFinite(Number(seconds))) return String(Math.floor(Number(seconds) / 60)) + "'";
+    return "";
+  }
+
+  function substitutionKey(row, side, outgoing, incoming) {
+    const id = String(row.event_id || row.substitution_event_id || "");
+    if (id && id !== "0") return "sub:" + id;
+    return [side, substitutionTime(row), outgoing.id || outgoing.name, incoming.id || incoming.name].join("|");
+  }
+
+  function collectSubstitutions(match) {
+    const explicit = Array.isArray(match.substitution_events) ? match.substitution_events : [];
+    const fromEvents = (Array.isArray(match.events) ? match.events : []).filter(isSubstitutionEvent);
+    const rows = [...explicit, ...fromEvents].filter(row => row && typeof row === "object");
+    const lineupMap = buildLineupPlayerMap(match);
+    const seen = new Set();
+    const result = [];
+
+    for (const row of rows) {
+      const side = substitutionTeamSide(row, match);
+      if (!side) continue;
+      let outgoing = playerDetails(row, lineupMap, "out");
+      let incoming = playerDetails(row, lineupMap, "in");
+
+      // Joissakin vastausmuodoissa suunta on nimetty yleisillä player_name- ja
+      // player_2_name-kentillä. Niitä ei nimetä sisään/ulos, ellei suuntaa
+      // ilmaise API:n kenttä; tällöin näytetään molemmat nimet vaihto-parina.
+      const hasExplicitDirection = Boolean(
+        firstValue(row, ["player_in_name", "player_name_in", "incoming_player_name", "player_on_name", "substitute_player_name", "player_in_id", "player_id_in", "incoming_player_id", "player_on_id", "substitute_player_id", "player_out_name", "player_name_out", "outgoing_player_name", "player_off_name", "replaced_player_name", "player_out_id", "player_id_out", "outgoing_player_id", "player_off_id"])
+      );
+      const genericPair = !hasExplicitDirection && Boolean(row.player_name || row.player_1_name || row.player_2_name || row.player_id || row.player_1_id || row.player_2_id || row.player_1 || row.player_2);
+      if (genericPair) {
+        outgoing = {
+          name: String(row.player_1_name || row.player_name || objectPlayerName(row.player_1) || lineupMap.get(String(row.player_1_id || row.player_id || ""))?.name || "").trim(),
+          number: String(row.player_1_shirt_number || row.shirt_number || firstValue(row.player_1, ["shirt_number", "number", "shirt"]) || lineupMap.get(String(row.player_1_id || row.player_id || ""))?.number || "").trim(),
+          id: String(row.player_1_id || row.player_id || firstValue(row.player_1, ["player_id", "id"]) || "")
+        };
+        incoming = {
+          name: String(row.player_2_name || objectPlayerName(row.player_2) || lineupMap.get(String(row.player_2_id || ""))?.name || "").trim(),
+          number: String(row.shirt_2_number || firstValue(row.player_2, ["shirt_number", "number", "shirt"]) || lineupMap.get(String(row.player_2_id || ""))?.number || "").trim(),
+          id: String(row.player_2_id || firstValue(row.player_2, ["player_id", "id"]) || "")
+        };
+      }
+
+      if (!outgoing.name && !incoming.name) continue;
+      const key = substitutionKey(row, side, outgoing, incoming);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result.push({
+        key,
+        side,
+        time: substitutionTime(row),
+        outgoing,
+        incoming,
+        pairOnly: genericPair,
+        teamName: String(row.team_name || (side === "A" ? (match.team_A_name || match.club_A_name) : (match.team_B_name || match.club_B_name)) || (side === "A" ? "KOTI" : "VIERAS"))
+      });
+    }
+    return result;
+  }
+
+  function shortPlayer(details) {
+    if (!details?.name) return "Pelaaja";
+    return (details.number ? "#" + details.number + " " : "") + details.name;
+  }
+
+  function substitutionMarkup(item) {
+    const time = item.time ? '<span class="sub-time">' + esc(item.time) + '</span>' : '<span class="sub-time">VAIHTO</span>';
+    const team = '<span class="sub-team" title="' + esc(item.teamName) + '">' + esc(item.teamName) + '</span>';
+    let players;
+    if (item.pairOnly) {
+      const first = shortPlayer(item.outgoing);
+      const second = shortPlayer(item.incoming);
+      players = '<div class="sub-pair" title="' + esc(first + (second ? ' ↔ ' + second : '')) + '">' +
+        esc(first) + (second ? '<span class="sub-arrow">↔</span>' + esc(second) : '') + '</div>';
+    } else {
+      const incoming = shortPlayer(item.incoming);
+      const outgoing = shortPlayer(item.outgoing);
+      players = '<div class="sub-players">' +
+        '<div class="sub-player in" title="SISÄÄN: ' + esc(incoming) + '"><span class="sub-label">↑ SISÄÄN</span><span class="sub-name">' + esc(incoming) + '</span></div>' +
+        '<div class="sub-player out" title="ULOS: ' + esc(outgoing) + '"><span class="sub-label">↓ ULOS</span><span class="sub-name">' + esc(outgoing) + '</span></div>' +
+        '</div>';
+    }
+    return '<div class="sub-row">' + time + team + players + '</div>';
+  }
+
+  function renderSubstitutions(match) {
+    const current = collectSubstitutions(match);
+    const now = Date.now();
+
+    if (!substitutionState.initialized) {
+      current.forEach(item => substitutionState.seen.add(item.key));
+      substitutionState.initialized = true;
+    } else {
+      // Aikajärjestys varmistaa, että saman kyselyvälin aikana kirjatut vaihdot
+      // tulevat näkyviin uusimmasta vanhimpaan.
+      current.forEach(item => {
+        if (substitutionState.seen.has(item.key)) return;
+        substitutionState.seen.add(item.key);
+        substitutionState.active.unshift({ ...item, createdAt: now });
+      });
+    }
+
+    substitutionState.active = substitutionState.active.filter(item => now - item.createdAt < SUBSTITUTION_VISIBLE_MS);
+    substitutionState.active.splice(SUBSTITUTION_MAX_VISIBLE);
+    const element = $("substitutions");
+    element.hidden = substitutionState.active.length === 0;
+    element.innerHTML = substitutionState.active.map(substitutionMarkup).join("");
+  }
+
   function render(match) {
     const teamAName = match.team_A_name || match.club_A_name || "KOTI";
     const teamBName = match.team_B_name || match.club_B_name || "VIERAS";
@@ -329,6 +545,7 @@ body{font-family:Arial,Helvetica,sans-serif;color:var(--white);font-variant-nume
     const redCards = getRedCardCounts(match);
     renderRedCards("cardsA", redCards.A, teamAName);
     renderRedCards("cardsB", redCards.B, teamBName);
+    renderSubstitutions(match);
     $("status").textContent = matchIsFinished(match) ? "LOPPUTULOS" :
       ((matchIsLive(match) || timerIsRunning(match, matchClockSeconds(match))) ? "LIVE" : (match.status || "OTTELU"));
     syncClock(match);
