@@ -53,3 +53,15 @@ Ohjaussivulla voit:
 4. kopioida linkit tai avata ne esikatseluun.
 
 Huomio: tämä ensimmäinen ohjaussivu muodostaa ja hallitsee grafiikkalinkkejä. Se ei vielä ohjaa OBS:n lähteiden näkyvyyttä etänä. Varsinainen OBS-etäohjaus voidaan lisätä myöhemmin erillisen integraation avulla.
+
+
+## Ottelutietokeskus (uusi)
+Avaa `football-ottelutietokeskus.html` GitHub Pages -osoitteestasi.
+Voit hakea ottelun Tason ottelulinkillä tai ottelutunnuksella. Sivulla on välilehdet:
+- Yhteenveto
+- Kokoonpanot
+- Tapahtumat
+- Pelaajatilastot
+- Tuomarit ja paikka
+
+Ottelutietokeskus käyttää samaa `football-api.js`-tiedostoa ja suoraa `getMatch`-rajapintaa. Tietoja näytetään vain siltä osin kuin ne sisältyvät rajapinnan vastaukseen.
