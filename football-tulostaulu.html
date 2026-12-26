@@ -18,6 +18,10 @@ body{font-family:Arial,Helvetica,sans-serif;color:var(--white);font-variant-nume
 .logo{width:44px;height:44px;object-fit:contain;flex:0 0 44px}
 .fallback{width:44px;height:44px;flex:0 0 44px;border:2px solid var(--accent);border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--accent);font-weight:900}
 .name{font-size:15px;font-weight:900;line-height:1.05;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.red-cards{display:none;align-items:center;gap:3px;flex:0 0 auto;min-width:11px;color:#fff;font-size:10px;font-weight:900;line-height:1}
+.red-cards:not([hidden]){display:flex}
+.red-card-shape{display:block;width:11px;height:17px;flex:0 0 11px;background:#d62828;border:1px solid rgba(255,255,255,.72);border-radius:2px;box-shadow:0 1px 2px rgba(0,0,0,.35)}
+.red-card-count{font-size:10px;font-weight:900;color:#ffdddd}
 .score{background:var(--accent);color:var(--ink);display:flex;align-items:center;justify-content:center;font-size:25px;font-weight:900;white-space:nowrap;clip-path:polygon(9% 0,100% 0,91% 100%,0 100%);margin:0 -1px}
 .info{background:#1b2a35;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:2px}
 .clock{font-size:17px;font-weight:900;line-height:1}
@@ -33,9 +37,9 @@ body{font-family:Arial,Helvetica,sans-serif;color:var(--white);font-variant-nume
 <div class="stage">
   <div class="scorebug">
     <div class="main">
-      <div class="team home"><div id="logoA" class="fallback">A</div><div id="teamA" class="name">KOTI</div></div>
+      <div class="team home"><div id="logoA" class="fallback">A</div><div id="teamA" class="name">KOTI</div><span id="cardsA" class="red-cards" hidden aria-live="polite"><span class="red-card-shape"></span><span class="red-card-count"></span></span></div>
       <div id="score" class="score">0 – 0</div>
-      <div class="team away"><div id="teamB" class="name">VIERAS</div><div id="logoB" class="fallback">B</div></div>
+      <div class="team away"><span id="cardsB" class="red-cards" hidden aria-live="polite"><span class="red-card-shape"></span><span class="red-card-count"></span></span><div id="teamB" class="name">VIERAS</div><div id="logoB" class="fallback">B</div></div>
       <div class="info"><div id="status" class="status">OTTELU</div><div id="clock" class="clock">--:--</div></div>
     </div>
     <div class="meta"><span id="competition">PALLOLIITTO</span><span id="venue"> </span></div>
@@ -49,7 +53,8 @@ body{font-family:Arial,Helvetica,sans-serif;color:var(--white);font-variant-nume
   const refreshSeconds = Math.max(3, Math.min(60, Number(q.get("refresh") || 5)));
   const scale = Math.max(.5, Math.min(3, Number(q.get("scale") || 1)));
   const width = Math.max(350, Math.min(1400, Number(q.get("width") || 575)));
-  const x = Number(q.get("x") || 0), y = Number(q.get("y") || 0);
+  const x = q.has("x") && Number.isFinite(Number(q.get("x"))) ? Number(q.get("x")) : 30;
+  const y = q.has("y") && Number.isFinite(Number(q.get("y"))) ? Number(q.get("y")) : 30;
   document.documentElement.style.setProperty("--score-width", width + "px");
   document.documentElement.style.setProperty("--scale", scale);
   document.documentElement.style.setProperty("--x", x + "px");
@@ -84,10 +89,100 @@ body{font-family:Arial,Helvetica,sans-serif;color:var(--white);font-variant-nume
     return match.time ? String(match.time).slice(0,5) : "--:--";
   }
 
+  // Tason palauttaa korttitapahtumat ensisijaisesti bookings-taulukossa.
+  // Joissakin otteluvastauksissa sama tapahtuma on myös events-taulukossa, joten
+  // yhdistetään taulukot ja poistetaan kaksoiskappaleet event_id:n perusteella.
+  function getRedCardCounts(match) {
+    const rows = [
+      ...(Array.isArray(match.bookings) ? match.bookings : []),
+      ...(Array.isArray(match.events) ? match.events : [])
+    ].filter(row => row && typeof row === "object");
+
+    const seenEvents = new Set();
+    const uniqueRows = rows.filter(row => {
+      const fallbackKey = [row.team_id, row.player_id, row.player_name, row.code, row.time].join("|");
+      const key = String(row.event_id || fallbackKey);
+      if (seenEvents.has(key)) return false;
+      seenEvents.add(key);
+      return true;
+    });
+
+    const teamAId = String(match.team_A_id || "");
+    const teamBId = String(match.team_B_id || "");
+    const directRed = { A: new Set(), B: new Set() };
+    const yellowByPlayer = { A: new Map(), B: new Map() };
+
+    function teamSide(row) {
+      const teamId = String(row.team_id || "");
+      if (teamId && teamAId && teamId === teamAId) return "A";
+      if (teamId && teamBId && teamId === teamBId) return "B";
+      const side = String(row.team || row.kotivieras || "").toLowerCase();
+      if (side === "a" || side === "koti" || side === "home") return "A";
+      if (side === "b" || side === "vieras" || side === "away") return "B";
+      return "";
+    }
+
+    function eventText(row) {
+      return [
+        row.code, row.code_fi, row.code_en, row.code_sv,
+        row.card, row.card_type, row.event_type, row.booking_type,
+        row.description, row.description_text, row.note
+      ].filter(Boolean).join(" ").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    }
+
+    function playerKey(row, side) {
+      const playerId = String(row.player_id || row.player_2_id || "");
+      if (playerId) return "player:" + playerId;
+      const playerName = String(row.player_name || row.player_2_name || "").trim().toLowerCase();
+      if (playerName) return "name:" + side + ":" + playerName;
+      return "event:" + String(row.event_id || [row.time, row.code].join("|"));
+    }
+
+    for (const row of uniqueRows) {
+      const side = teamSide(row);
+      if (!side) continue;
+      const text = eventText(row);
+      const key = playerKey(row, side);
+      const explicitlyRed = /punainen|\bred\b|ulosajo|ulosajettu|ulossulku|karkotus|karkotettu|suora\s+poisto|punakortti|keltainen.?punainen|toinen\s+varoitus|toinen\s+keltainen|2\.?\s*(?:varoitus|keltainen)|second\s+(?:yellow|caution)|red\s*card|redcard|sent.?off|send.?off|ejection|expulsion|dismissal/.test(text);
+      const yellow = /varoitus|keltainen|\byellow\b|\bcaution\b|\bwarning\b/.test(text);
+
+      if (explicitlyRed) {
+        directRed[side].add(key);
+      } else if (yellow) {
+        if (!yellowByPlayer[side].has(key)) yellowByPlayer[side].set(key, new Set());
+        yellowByPlayer[side].get(key).add(String(row.event_id || [row.time, text].join("|")));
+      }
+    }
+
+    const counts = { A: directRed.A.size, B: directRed.B.size };
+    for (const side of ["A", "B"]) {
+      for (const [key, yellowEvents] of yellowByPlayer[side]) {
+        // Kaksi erillistä varoitusta samalle pelaajalle = ulosajo.
+        if (yellowEvents.size >= 2 && !directRed[side].has(key)) counts[side] += 1;
+      }
+    }
+    return counts;
+  }
+
+  function renderRedCards(elementId, count, teamName) {
+    const element = $(elementId);
+    const amount = Number(count) || 0;
+    element.hidden = amount < 1;
+    element.querySelector(".red-card-count").textContent = amount > 1 ? String(amount) : "";
+    const label = amount === 1 ? "1 punainen kortti" : amount + " punaista korttia";
+    element.title = teamName + ": " + label;
+    element.setAttribute("aria-label", teamName + ": " + label);
+  }
+
   function render(match) {
-    $("teamA").textContent = match.team_A_name || match.club_A_name || "KOTI";
-    $("teamB").textContent = match.team_B_name || match.club_B_name || "VIERAS";
+    const teamAName = match.team_A_name || match.club_A_name || "KOTI";
+    const teamBName = match.team_B_name || match.club_B_name || "VIERAS";
+    $("teamA").textContent = teamAName;
+    $("teamB").textContent = teamBName;
     $("score").textContent = scoreValue(match,"A") + " – " + scoreValue(match,"B");
+    const redCards = getRedCardCounts(match);
+    renderRedCards("cardsA", redCards.A, teamAName);
+    renderRedCards("cardsB", redCards.B, teamBName);
     $("status").textContent = match.status === "Played" ? "LOPPUTULOS" :
       (/live|playing/i.test(String(match.status || "")) ? "LIVE" : (match.status || "OTTELU"));
     $("clock").textContent = displayClock(match);

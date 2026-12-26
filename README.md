@@ -126,3 +126,15 @@ Esimerkkejä:
 ### v1.3 – Grafiikkaohjauksen linkkiasetukset
 
 Grafiikkaohjaussivulla on nyt erilliset sarjataulukon asetteluasetukset. Sarjataulukon linkkiin välitetään `width`, `scale`, `offsetX` ja `offsetY` suoraan ohjaussivun asetuksista. Oletusarvot ovat 1100 px, 1.5, 40 px ja 45 px. Muiden grafiikoiden yhteiset leveys- ja skaalausasetukset säilyvät erillisinä.
+
+
+### v1.4 – Sarjataulukon keskitys ja tulostaulun sijoitus
+
+- Sarjataulukko sijoitetaan selainlähteen keskelle sekä vaaka- että pystysuunnassa. Se skaalautuu automaattisesti käytettävissä olevaan tilaan.
+- Sarjataulukon OBS-linkkiin välitetään kokoasetukset `width` ja `scale`; vanhoja `offsetX`- ja `offsetY`-parametreja ei enää käytetä.
+- Tulostaulun oletussijainti on 30 px vasemmalta ja 30 px ylhäältä. Grafiikkaohjauksessa X- ja Y-arvot voi muuttaa, ja ne välitetään tulostaulun linkkiin parametreina `x` ja `y`.
+- Muiden ottelugrafiikoiden linkitys ja yleiset leveys-/skaalausasetukset säilyvät ennallaan.
+
+## Tulostaulun punaiset kortit (v1.5)
+
+Tulostaulu näyttää punaisen kortin merkin kyseisen joukkueen puolella tuloslukeman vieressä. Jos joukkueella on useita ulosajoja, merkin yhteydessä näytetään lukumäärä. Tunnistus käyttää `getMatch`-vastauksen `bookings`- ja `events`-tietoja: suorat punaiset/ulosajot tunnistetaan tapahtumakoodin tai kuvauksen perusteella, ja saman pelaajan kaksi erillistä varoitusta tulkitaan yhdeksi ulosajoksi. Tavallinen yksittäinen varoitus ei näy tulostaulussa.

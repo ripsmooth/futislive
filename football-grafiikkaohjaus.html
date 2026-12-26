@@ -78,14 +78,18 @@ footer{font-size:11px;color:#718796;margin-top:22px}
     <div><label for="width">Grafiikan leveys (px)</label><input id="width" type="number" min="350" max="1400" value="575"></div>
     <div><label for="scale">Skaalaus</label><input id="scale" type="number" min=".5" max="3" step=".1" value="1"></div>
   </div>
-  <h2 style="margin-top:20px">Sarjataulukon koko ja sijainti</h2>
+  <h2 style="margin-top:20px">Tulostaulun sijainti</h2>
+  <div class="settings">
+    <div><label for="scoreX">Sijainti X (px)</label><input id="scoreX" type="number" min="-1000" max="5000" step="1" value="30"></div>
+    <div><label for="scoreY">Sijainti Y (px)</label><input id="scoreY" type="number" min="-1000" max="5000" step="1" value="30"></div>
+  </div>
+  <p class="note">Tulostaulun sijainti välitetään vain tulostaulun OBS-linkkiin. Oletus on 30 px vasemmalta ja 30 px ylhäältä.</p>
+  <h2 style="margin-top:20px">Sarjataulukon koko</h2>
   <div class="settings">
     <div><label for="tableWidth">Perusleveys (px)</label><input id="tableWidth" type="number" min="500" max="2400" step="10" value="1100"></div>
     <div><label for="tableScale">Skaalaus</label><input id="tableScale" type="number" min=".5" max="2.5" step=".1" value="1.5"></div>
-    <div><label for="offsetX">Sijainti X (px)</label><input id="offsetX" type="number" min="-1000" max="5000" step="1" value="40"></div>
-    <div><label for="offsetY">Sijainti Y (px)</label><input id="offsetY" type="number" min="-1000" max="5000" step="1" value="45"></div>
   </div>
-  <p class="note">Sarjataulukon asetukset lisätään vain sarjataulukon OBS-linkkiin. Oletusarvot: 1100 px, skaala 1,5 ja sijainti 40 × 45 px. Muiden grafiikoiden koko ja skaalaus määräytyvät yllä olevista yleisistä asetuksista.</p>
+  <p class="note">Sarjataulukko keskitetään automaattisesti selainlähteen keskelle ja sovitetaan käytettävissä olevaan tilaan. Kokoasetukset välitetään vain sarjataulukon OBS-linkkiin.</p>
   <div class="actions"><button id="generateAll">Luo kaikkien grafiikoiden linkit</button></div>
 </section>
 
@@ -147,28 +151,34 @@ footer{font-size:11px;color:#718796;margin-top:22px}
     if (!Number.isFinite(scale) || scale < .5 || scale > 3) throw new Error("Skaalauksen pitää olla 0,5–3.");
     return {refresh, width, scale};
   }
+  function getScoreboardPosition() {
+    const x = Number($("scoreX").value);
+    const y = Number($("scoreY").value);
+    if (!Number.isFinite(x) || x < -1000 || x > 5000) throw new Error("Tulostaulun X-sijainnin pitää olla −1000–5000 pikseliä.");
+    if (!Number.isFinite(y) || y < -1000 || y > 5000) throw new Error("Tulostaulun Y-sijainnin pitää olla −1000–5000 pikseliä.");
+    return {x, y};
+  }
   function getStandingsSettings() {
     const width = Number($("tableWidth").value);
     const scale = Number($("tableScale").value);
-    const offsetX = Number($("offsetX").value);
-    const offsetY = Number($("offsetY").value);
     if (!Number.isInteger(width) || width < 500 || width > 2400) throw new Error("Sarjataulukon leveyden pitää olla 500–2400 pikseliä.");
     if (!Number.isFinite(scale) || scale < .5 || scale > 2.5) throw new Error("Sarjataulukon skaalauksen pitää olla 0,5–2,5.");
-    if (!Number.isFinite(offsetX) || offsetX < -1000 || offsetX > 5000) throw new Error("Sarjataulukon X-sijainnin pitää olla −1000–5000 pikseliä.");
-    if (!Number.isFinite(offsetY) || offsetY < -1000 || offsetY > 5000) throw new Error("Sarjataulukon Y-sijainnin pitää olla −1000–5000 pikseliä.");
-    return {width, scale, offsetX, offsetY};
+    return {width, scale};
   }
   function makeUrl(card) {
     if (!matchId) throw new Error("Hae ensin ottelun tiedot.");
     const s = getSettings();
     const url = new URL(card.dataset.page, location.href);
     const params = new URLSearchParams({match_id:matchId,refresh:String(s.refresh),width:String(s.width),scale:String(s.scale)});
+    if (card.dataset.page === "football-tulostaulu.html") {
+      const position = getScoreboardPosition();
+      params.set("x", String(position.x));
+      params.set("y", String(position.y));
+    }
     if (card.dataset.page === "football-sarjataulukko.html") {
       const table = getStandingsSettings();
       params.set("width", String(table.width));
       params.set("scale", String(table.scale));
-      params.set("offsetX", String(table.offsetX));
-      params.set("offsetY", String(table.offsetY));
     }
     url.search = params.toString();
     const field = card.querySelector("input");
