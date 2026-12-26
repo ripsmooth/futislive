@@ -87,7 +87,6 @@ tbody tr.featured{background:#263b48;box-shadow:inset 4px 0 0 var(--accent)}
   const q = new URLSearchParams(location.search);
   const matchId = q.get("match_id") || q.get("ottelu") || "";
   const refreshMs = Math.max(10000, Math.min(120000, Number(q.get("refresh") || 30000)));
-  const apiBase = q.get("api_base") || "";
   const width = Math.max(500, Math.min(2400, Number(q.get("width") || 1100)));
   const preferredScale = Math.max(.5, Math.min(2.5, Number(q.get("scale") || 1.5)));
   const offsetX = Number.isFinite(Number(q.get("offsetX"))) ? Number(q.get("offsetX") || 0) : 0;
@@ -199,19 +198,13 @@ tbody tr.featured{background:#263b48;box-shadow:inset 4px 0 0 var(--accent)}
         $("competition").textContent = match.competition_name || "SPL JALKAPALLO";
         $("group").textContent = [match.category_name, match.group_name].filter(Boolean).join(" · ");
       }
-      const data = await PalloliittoAPI.getGroup(
-        match.competition_id, match.category_id, match.group_id, apiBase
-      );
+      const data = await PalloliittoAPI.getStandings(matchId);
+      // The helper returns the match and matching group teams in a common shape.
+      match = data.match || match;
       renderTable(data);
     } catch (error) {
       const message = error?.message || String(error);
-      if (/HTTP 403|403/i.test(message)) {
-        showError("Tason getGroup-rajapinta vaatii palvelinpuolen API-avaimen. Aseta TASO_API_KEY palvelimelle; älä lisää avainta tähän selaingrafiikkaan.");
-      } else if (/404|ei ole julkaistu|välityspiste/i.test(message)) {
-        showError("Sarjataulukon palvelinpuolen API-välityspistettä ei ole käytössä. Pelkkä GitHub Pages ei voi säilyttää Tason API-avainta turvallisesti.");
-      } else {
-        showError(message);
-      }
+      showError(message);
     } finally {
       busy = false;
     }

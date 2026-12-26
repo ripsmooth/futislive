@@ -68,7 +68,7 @@ Ottelutietokeskus käyttää samaa `football-api.js`-tiedostoa ja suoraa `getMat
 
 
 ## Joukkueen otteluhistoria (v0.6)
-Ottelutietokeskukseen lisättiin Joukkuehistoria-välilehti. Se hakee `getMatch`-vastauksesta kilpailun, kategorian ja lohkon tunnisteet ja käyttää `getGroup`-rajapintaa parametrilla `matches=1`.
+Ottelutietokeskukseen lisättiin Joukkuehistoria-välilehti. Se hakee `getMatch`-vastauksesta kilpailun, kategorian ja lohkon tunnisteet ja käyttää allekirjoitettua `getGroup`-kutsua parametrilla `matches=1`.
 - Joukkueen valinta: ottelun koti- tai vierasjoukkue.
 - Ottelulista: päivämäärä, vastustaja, tulos ja ottelun tila.
 - Yhteenveto: ottelut, voitot, tasapelit, tappiot sekä tehdyt/päästetyt maalit.
@@ -80,20 +80,21 @@ Ottelutietokeskukseen lisättiin Joukkuehistoria-välilehti. Se hakee `getMatch`
 `football-sarjataulukko.html` hakee ottelun tiedoista kilpailun, kategorian ja lohkon tunnisteet ja näyttää kyseisen lohkon sarjataulukon. Ottelun molemmat joukkueet korostetaan. Grafiikka päivittyy oletuksena 30 sekunnin välein ja toimii linkillä `?match_id=OTTELUTUNNUS&refresh=30&width=900&scale=1`.
 
 
-## v0.8 – Sarjataulukon ulkoasu ja rajapinnan korjaus
+## Sarjataulukko-grafiikka – GitHub Pages -toteutus
 
-Sarjataulukko käyttää nyt samaa grafiikkakieltä kuin käyttäjän salibandypaketin `salibandy-sarjataulukko.html`:
-- läpinäkyvä OBS-tausta, keskitetty skaalautuva grafiikka
-- tumma `#101820` / `#1b2a35` pohja, keltainen `#e8c547` korostus
-- keltainen sarakeotsikkorivi, vahvat isot kirjainmuodot ja suorakulmaiset paneelit
-- ottelun joukkueet korostetaan taulukossa.
+`football-sarjataulukko.html` hakee ottelun sarjan suoraan selaimessa ilman Verceliä tai muuta erillistä palvelinta.
 
-### Taso API -avaimen vaatimus
+Toteutus soveltaa Salibandy-TV:n GitHub Pages -yhteensopivuuskerroksen hakutapaa:
+1. ottelun tiedot haetaan `getMatch`-rajapinnasta
+2. sarjataulukkoa haetaan allekirjoitetulla `getGroup`-kutsulla
+3. jos `getGroup` ei palauta joukkueita, kokeillaan `getGroups`- ja `getCategory`-rajapintoja
+4. ottelun molemmat joukkueet korostetaan taulukossa.
 
-Tason virallisen API-ohjeen mukaan `getGroup` vaatii `api_key`-avaimen. Avainta ei saa upottaa selainkoodiin. Siksi uusi `api/palloliitto-standings.js` on palvelinpuolen välityspiste:
-- määritä palvelun ympäristömuuttuja `TASO_API_KEY`
-- tarvittaessa määritä `TASO_API_BASE` (oletus `https://spl.torneopal.net/taso/rest`)
-- GitHub Pages palvelee edelleen staattiset grafiikat, mutta sarjataulukon tietohaku tarvitsee erikseen julkaistun palvelinpuolen API:n
-- eri verkkotunnuksella toimivalle API:lle anna grafiikkalinkkiin `api_base=https://OMA-API-OSOITE/` ja salli grafiikkasivun alkuperä CORS-asetuksissa (`CORS_ORIGIN`).
+Pyyntöjen SHA-256-hash muodostetaan selaimessa. API-avainta ei tallenneta palvelimeen eikä projektissa ole palvelinpuolen API-tiedostoja.
 
-**Huom:** v0.8:n HTML- ja JavaScript-rakenne on tarkistettu, mutta oikeaa Taso `api_key`-avainta ei ole tässä testissä käytettävissä. Siksi sarjataulukon live-dataa ei ole voitu varmistaa päästä päähän.
+**Rajoitus:** GitHub Pages ei voi ohittaa TorneoPalin CORS-rajoituksia. Jos Palloliiton API ei salli pyyntöä GitHub Pages -sivun alkuperästä, selain näyttää rajapinnan/CORS-virheen eikä sitä voi kiertää lisäämättä erillistä välityspalvelua.
+
+Grafiikan linkki:
+`football-sarjataulukko.html?match_id=OTTELUTUNNUS&refresh=30&width=1100&scale=1.5`
+
+Varmista käyttöönotossa, että `football-api.js` ja `football-sarjataulukko.html` julkaistaan samassa GitHub Pages -kansiossa.
