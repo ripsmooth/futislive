@@ -121,3 +121,8 @@ Hash muodostetaan Salibandy-/Basket-koodin kanssa samalla tavalla: endpoint + si
 Esimerkkejä:
 `football-sarjataulukko.html?match_id=4412568`
 `football-sarjataulukko.html?match_id=4412568&offsetX=40&offsetY=45&width=1100&scale=1.5`
+
+
+### v1.3 – Grafiikkaohjauksen linkkiasetukset
+
+Grafiikkaohjaussivulla on nyt erilliset sarjataulukon asetteluasetukset. Sarjataulukon linkkiin välitetään `width`, `scale`, `offsetX` ja `offsetY` suoraan ohjaussivun asetuksista. Oletusarvot ovat 1100 px, 1.5, 40 px ja 45 px. Muiden grafiikoiden yhteiset leveys- ja skaalausasetukset säilyvät erillisinä.
