@@ -70,10 +70,6 @@
       hashParams.push([key, stringValue]);
     }
 
-    const timeStamp = String(Date.now());
-    url.searchParams.set("timeStamp", timeStamp);
-    hashParams.push(["timeStamp", timeStamp]);
-
     let hashInput = endpoint + "?" + HASH_SEED;
     for (const [key, value] of hashParams) {
       hashInput += "&" + key + "=" + value;

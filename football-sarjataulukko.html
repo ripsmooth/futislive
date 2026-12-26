@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Palloliitto · Sarjataulukko</title>
-<script src="football-api.js"></script>
+<script src="football-api.js?v=1.1-20261226"></script>
 <style>
 :root{
   --ink:#101820;--panel:#1b2a35;--accent:#e8c547;--white:#fff;--muted:#bdc7d0;
@@ -118,7 +118,177 @@ tbody tr.featured{background:#263b48;box-shadow:inset 4px 0 0 var(--accent)}
     $("error").classList.remove("hidden");
     $("note").textContent = "Sarjataulukon tietolähde ei ole käytettävissä.";
   };
+
   const clearError = () => $("error").classList.add("hidden");
+
+  // Sivun oma selainpuolen TorneoPal-apufunktio.
+  // Ei edellytä uutta getStandings-metodia football-api.js-tiedostosta.
+  // Hash noudattaa Salibandy-/Basket-koodissa käytettyä muotoa:
+  // endpoint + '?' + seed + kyselyparametrit objektin järjestyksessä.
+  const TORNEOPAL_API = "https://spl.torneopal.net/taso/rest/";
+  const TORNEOPAL_SEED = "ysnyp4h6e9egetkc3s3v";
+  const TORNEOPAL_ACCEPT = "json/4h7dznqdxwtp3hsfdyf5r793uahfxy7x";
+
+  async function createTorneoHash(endpoint, params) {
+    if (!globalThis.crypto?.subtle) {
+      throw new Error("Selain ei tue SHA-256-hashin muodostamista. Avaa sivu HTTPS-yhteydellä.");
+    }
+    let source = endpoint + "?" + TORNEOPAL_SEED;
+    for (const key of Object.keys(params)) {
+      source += "&" + key + "=" + params[key];
+    }
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(source)
+    );
+    return Array.from(new Uint8Array(digest))
+      .map(byte => byte.toString(16).padStart(2, "0"))
+      .join("");
+  }
+
+  async function torneoRequest(endpoint, params) {
+    const hash = await createTorneoHash(endpoint, params);
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined && value !== null && value !== "") {
+        query.set(key, String(value));
+      }
+    }
+    query.set("hash", hash);
+
+    let response;
+    try {
+      response = await fetch(TORNEOPAL_API + endpoint + "?" + query.toString(), {
+        method: "GET",
+        headers: { Accept: TORNEOPAL_ACCEPT },
+        mode: "cors",
+        cache: "no-store"
+      });
+    } catch (error) {
+      throw new Error(endpoint + "-haku estyi selaimen CORS-rajoitukseen tai verkkovirheeseen: " + (error?.message || error));
+    }
+
+    const body = await response.text();
+    let data;
+    try {
+      data = JSON.parse(body);
+    } catch {
+      throw new Error(endpoint + " ei palauttanut JSON-dataa (HTTP " + response.status + ").");
+    }
+    if (!response.ok) {
+      throw new Error(endpoint + " vastasi HTTP " + response.status + ".");
+    }
+    if (data?.call?.status && data.call.status !== "ok") {
+      throw new Error(endpoint + ": " + (data.call.error || data.call.status));
+    }
+    return data;
+  }
+
+  function pickGroup(groups, wantedId) {
+    if (!Array.isArray(groups)) return null;
+    return groups.find(group => String(group?.group_id ?? "") === String(wantedId)) ||
+      (groups.length === 1 ? groups[0] : null);
+  }
+
+  function teamsFromGroup(group) {
+    if (!group || typeof group !== "object") return [];
+    const normal = Array.isArray(group.teams) ? group.teams : [];
+    const live = Array.isArray(group.live_standings) ? group.live_standings : [];
+    if (!normal.length) return live;
+    if (!live.length) return normal;
+    const liveById = new Map(live.map(team => [String(team.team_id || ""), team]));
+    return normal.map(team => ({
+      ...team,
+      ...(liveById.get(String(team.team_id || "")) || {})
+    }));
+  }
+
+  async function getStandingsForMatch(currentMatch) {
+    const competitionId = currentMatch.competition_id;
+    const categoryId = currentMatch.category_id;
+    const groupId = currentMatch.group_id;
+    if (!competitionId || !categoryId || !groupId) {
+      throw new Error("Ottelutiedoista puuttuu sarjan, kategorian tai lohkon tunniste.");
+    }
+
+    const errors = [];
+    let group = null;
+    let teams = [];
+
+    // 1) Hae suoraan ottelun lohko – allekirjoitettu pyyntö.
+    try {
+      const result = await torneoRequest("getGroup", {
+        competition_id: competitionId,
+        category_id: categoryId,
+        group_id: groupId,
+        matches: 1
+      });
+      group = result?.group || result?.data?.group || null;
+      teams = teamsFromGroup(group);
+      if (!teams.length && Array.isArray(result?.teams)) teams = result.teams;
+    } catch (error) {
+      errors.push(error?.message || String(error));
+    }
+
+    // 2) Hae ensin lohkolista ja valitse oikea group_id.
+    if (!teams.length) {
+      try {
+        const result = await torneoRequest("getGroups", {
+          competition_id: competitionId,
+          category_id: categoryId
+        });
+        const groups = result?.groups || result?.data?.groups ||
+          result?.category?.groups || result?.data?.category?.groups || [];
+        group = pickGroup(groups, groupId);
+        teams = teamsFromGroup(group);
+        if (!teams.length && result?.group &&
+            String(result.group.group_id ?? "") === String(groupId)) {
+          group = result.group;
+          teams = teamsFromGroup(group);
+        }
+      } catch (error) {
+        errors.push(error?.message || String(error));
+      }
+    }
+
+    // 3) Viimeisenä varana hae kategorian mukana tulevat lohkot.
+    if (!teams.length) {
+      try {
+        const result = await torneoRequest("getCategory", {
+          competition_id: competitionId,
+          category_id: categoryId
+        });
+        const category = result?.category || result?.data?.category || {};
+        const groups = category?.groups || result?.groups || result?.data?.groups || [];
+        group = pickGroup(groups, groupId);
+        teams = teamsFromGroup(group);
+        if (!teams.length && String(category?.group_id ?? "") === String(groupId)) {
+          group = category;
+          teams = teamsFromGroup(category);
+        }
+      } catch (error) {
+        errors.push(error?.message || String(error));
+      }
+    }
+
+    if (!teams.length) {
+      throw new Error(
+        "Tämän ottelun sarjan joukkueita ei saatu haettua. " +
+        (errors.length ? "Rajapintavastaukset: " + errors.join(" | ") : "")
+      );
+    }
+
+    return {
+      match: currentMatch,
+      group: {
+        ...(group || {}),
+        competition_name: currentMatch.competition_name || group?.competition_name || "",
+        category_name: currentMatch.category_name || group?.category_name || "",
+        group_name: currentMatch.group_name || group?.group_name || ""
+      },
+      teams
+    };
+  }
 
   function fitToViewport() {
     const stage = $("stage");
@@ -141,7 +311,7 @@ tbody tr.featured{background:#263b48;box-shadow:inset 4px 0 0 var(--accent)}
 
   function renderTable(data) {
     const group = data?.group || data?.data?.group || data;
-    const teams = group?.teams || [];
+    const teams = group?.teams || data?.teams || [];
     if (!Array.isArray(teams) || !teams.length) {
       throw new Error("Tason vastauksesta ei löytynyt tämän lohkon joukkueita.");
     }
@@ -198,9 +368,7 @@ tbody tr.featured{background:#263b48;box-shadow:inset 4px 0 0 var(--accent)}
         $("competition").textContent = match.competition_name || "SPL JALKAPALLO";
         $("group").textContent = [match.category_name, match.group_name].filter(Boolean).join(" · ");
       }
-      const data = await PalloliittoAPI.getStandings(matchId);
-      // The helper returns the match and matching group teams in a common shape.
-      match = data.match || match;
+      const data = await getStandingsForMatch(match);
       renderTable(data);
     } catch (error) {
       const message = error?.message || String(error);

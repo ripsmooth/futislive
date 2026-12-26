@@ -98,3 +98,12 @@ Grafiikan linkki:
 `football-sarjataulukko.html?match_id=OTTELUTUNNUS&refresh=30&width=1100&scale=1.5`
 
 Varmista käyttöönotossa, että `football-api.js` ja `football-sarjataulukko.html` julkaistaan samassa GitHub Pages -kansiossa.
+
+
+### v1.1 – Korjaus `getStandings is not a function` -virheeseen
+
+Sarjataulukon HTML sisältää nyt oman selainpuolen TorneoPal-apufunktion. Se ei enää edellytä, että ladattu `football-api.js` sisältää `getStandings`-metodin; se tarvitsee siitä vain aiemmin toimineen `getMatch`-metodin.
+
+HTML lataa lisäksi API-aputiedoston versionumeroidulla URL:lla (`football-api.js?v=1.1-20261226`), jotta vanha selaimen välimuistiversio ei jää käyttöön.
+
+Hash muodostetaan Salibandy-/Basket-koodin kanssa samalla tavalla: endpoint + siemen + järjestyksessä annetut varsinaiset kyselyparametrit. Aikaleimaa ei lisätä hashin sisään.
