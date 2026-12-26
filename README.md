@@ -162,3 +162,12 @@ Tulostaulun alle lisätään vaihtoilmoitus, kun Tason ottelutietoihin kirjataan
 - Jos rajapinta antaa erilliset sisään/ulos-kentät, ne näytetään merkinnöillä SISÄÄN ja ULOS. Jos rajapinta antaa vain yleiset kahden pelaajan tiedot, ne näytetään neutraalina vaihtoparina (↔), jotta pelaajien suuntaa ei arvata.
 - Sivun ensimmäisen haun aikana jo olemassa olevia vaihtoja ei näytetä uutena ilmoituksena. Näin vanhat vaihdot eivät ilmesty ruutuun, kun grafiikka käynnistetään kesken ottelun.
 - Tason otteluvastauksen dokumentaatio ilmoittaa `substitution_events`-kentän taulukoksi, mutta ei määrittele sen sisäisiä kenttiä. Siksi tunnistus huomioi sekä erilliset sisään/ulos-kentät että yleisen kahden pelaajan tapahtumamuodon.
+
+
+## v1.8 – Tulostaulun esikatselutila
+
+Tulostaulun ulkoasua voi testata ilman aktiivista ottelua lisäämällä osoitteeseen `preview=1`. Esikatselu ei tee Taso API -hakuja, vaan näyttää esimerkkituloksen, jatkuvasti etenevän pelikellon, yhden punaisen kortin sekä kolme esimerkkivaihtoa. Vaihtoilmoitukset pysyvät esikatselutilassa näkyvissä, jotta asettelua voi tarkastella rauhassa.
+
+Esimerkki: `football-tulostaulu.html?preview=1&width=575&scale=1&x=30&y=30`
+
+Poista `preview=1`, kun haluat palata normaaliin ottelunäkymään, ja käytä silloin `match_id`-parametria.

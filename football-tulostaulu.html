@@ -64,6 +64,7 @@ body{font-family:Arial,Helvetica,sans-serif;color:var(--white);font-variant-nume
 (() => {
   const q = new URLSearchParams(location.search);
   const matchInput = q.get("match_id") || q.get("ottelu") || q.get("match") || "";
+  const previewMode = q.get("preview") === "1";
   const refreshSeconds = Math.max(3, Math.min(60, Number(q.get("refresh") || 5)));
   const scale = Math.max(.5, Math.min(3, Number(q.get("scale") || 1)));
   const width = Math.max(350, Math.min(1400, Number(q.get("width") || 575)));
@@ -529,7 +530,9 @@ body{font-family:Arial,Helvetica,sans-serif;color:var(--white);font-variant-nume
       });
     }
 
-    substitutionState.active = substitutionState.active.filter(item => now - item.createdAt < SUBSTITUTION_VISIBLE_MS);
+    if (!previewMode) {
+      substitutionState.active = substitutionState.active.filter(item => now - item.createdAt < SUBSTITUTION_VISIBLE_MS);
+    }
     substitutionState.active.splice(SUBSTITUTION_MAX_VISIBLE);
     const element = $("substitutions");
     element.hidden = substitutionState.active.length === 0;
@@ -557,6 +560,45 @@ body{font-family:Arial,Helvetica,sans-serif;color:var(--white);font-variant-nume
     $("error").classList.add("hidden");
   }
 
+  function renderPreview() {
+    const now = Date.now();
+    // Esikatselutilassa näytetään pysyvästi esimerkkivaihdot, jotta asettelua
+    // voi tarkastella rauhassa ilman käynnissä olevaa ottelua tai API-yhteyttä.
+    substitutionState.initialized = true;
+    substitutionState.seen = new Set(["preview-home-54", "preview-away-61", "preview-home-72"]);
+    substitutionState.active = [
+      {
+        key: "preview-home-54", side: "A", time: "54'", teamName: "TAMPERE UNITED",
+        outgoing: { name: "Mikko Laine", number: "9", id: "h9" },
+        incoming: { name: "Antti Virtanen", number: "17", id: "h17" },
+        pairOnly: false, createdAt: now
+      },
+      {
+        key: "preview-away-61", side: "B", time: "61'", teamName: "FC INTER TURKU",
+        outgoing: { name: "Jere Salmi", number: "7", id: "a7" },
+        incoming: { name: "Eero Koski", number: "11", id: "a11" },
+        pairOnly: false, createdAt: now
+      },
+      {
+        key: "preview-home-72", side: "A", time: "72'", teamName: "TAMPERE UNITED",
+        outgoing: { name: "Matti Niemi", number: "8", id: "h8" },
+        incoming: { name: "Oskari Kallio", number: "20", id: "h20" },
+        pairOnly: true, createdAt: now
+      }
+    ];
+
+    render({
+      team_A_id: "preview-home", team_B_id: "preview-away",
+      team_A_name: "TAMPERE UNITED", team_B_name: "FC INTER TURKU",
+      live_A: 2, live_B: 1, fs_A: 2, fs_B: 1,
+      status: "playing", live_timer_on: "1", live_time_mmss: "72:18",
+      competition_name: "HARJOITUSOTTELU", venue_name: "ESIKATSELU",
+      bookings: [{ event_id: "preview-red-card", team_id: "preview-home", player_id: "h5", code_fi: "punainen kortti" }],
+      substitution_events: [], events: []
+    });
+    $("status").textContent = "ESIKATSELU";
+  }
+
   let updateInFlight = false;
   async function update() {
     if (updateInFlight) return;
@@ -573,8 +615,12 @@ body{font-family:Arial,Helvetica,sans-serif;color:var(--white);font-variant-nume
       updateInFlight = false;
     }
   }
-  update();
-  setInterval(update, refreshSeconds * 1000);
+  if (previewMode) {
+    renderPreview();
+  } else {
+    update();
+    setInterval(update, refreshSeconds * 1000);
+  }
   // Näyttö päivittyy paikallisesti 4 kertaa sekunnissa, tekstin vaihtuessa sekunnin välein.
   setInterval(renderClock, 250);
 })();
