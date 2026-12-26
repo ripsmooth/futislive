@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jalkapallo · Tulostaulu</title>
+<script src="football-api.js"></script>
+<style>
+:root{--ink:#101820;--panel:#1b2a35;--accent:#e8c547;--white:#fff;--muted:#bdc7d0;--score-width:575px;--scale:1}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden}
+body{font-family:Arial,Helvetica,sans-serif;color:var(--white);font-variant-numeric:tabular-nums}
+.stage{position:fixed;left:var(--x,0px);top:var(--y,0px);width:var(--score-width);max-width:calc(100vw - 8px);transform:scale(var(--scale));transform-origin:top left;filter:drop-shadow(0 4px 8px rgba(0,0,0,.32))}
+.scorebug{width:100%;background:var(--ink);overflow:hidden}
+.main{height:58px;display:grid;grid-template-columns:minmax(0,1fr) 112px minmax(0,1fr) 78px;background:var(--ink)}
+.team{min-width:0;display:flex;align-items:center;gap:7px;padding:4px 8px;background:#141d25}
+.team.away{justify-content:flex-end;text-align:right}
+.logo{width:44px;height:44px;object-fit:contain;flex:0 0 44px}
+.fallback{width:44px;height:44px;flex:0 0 44px;border:2px solid var(--accent);border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--accent);font-weight:900}
+.name{font-size:15px;font-weight:900;line-height:1.05;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.score{background:var(--accent);color:var(--ink);display:flex;align-items:center;justify-content:center;font-size:25px;font-weight:900;white-space:nowrap;clip-path:polygon(9% 0,100% 0,91% 100%,0 100%);margin:0 -1px}
+.info{background:#1b2a35;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:2px}
+.clock{font-size:17px;font-weight:900;line-height:1}
+.status{font-size:9px;font-weight:900;color:var(--accent);text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
+.meta{display:flex;justify-content:space-between;gap:8px;background:#263744;color:#d9e0e6;padding:4px 9px;font-size:10px;font-weight:700;line-height:1.2}
+.meta span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.error{position:fixed;left:8px;bottom:8px;max-width:calc(100vw - 16px);background:rgba(16,24,32,.96);border-left:4px solid #e8c547;padding:9px 12px;color:#fff;font-size:13px}
+.hidden{display:none!important}
+@media(max-width:480px){.main{height:48px;grid-template-columns:minmax(0,1fr) 78px minmax(0,1fr) 60px}.team{gap:4px;padding:3px}.logo,.fallback{width:34px;height:34px;flex-basis:34px}.name{font-size:12px}.score{font-size:19px}.clock{font-size:13px}.status{font-size:8px}.meta{font-size:9px}}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="scorebug">
+    <div class="main">
+      <div class="team home"><div id="logoA" class="fallback">A</div><div id="teamA" class="name">KOTI</div></div>
+      <div id="score" class="score">0 – 0</div>
+      <div class="team away"><div id="teamB" class="name">VIERAS</div><div id="logoB" class="fallback">B</div></div>
+      <div class="info"><div id="status" class="status">OTTELU</div><div id="clock" class="clock">--:--</div></div>
+    </div>
+    <div class="meta"><span id="competition">PALLOLIITTO</span><span id="venue"> </span></div>
+  </div>
+</div>
+<div id="error" class="error hidden"></div>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search);
+  const matchInput = q.get("match_id") || q.get("ottelu") || q.get("match") || "";
+  const refreshSeconds = Math.max(3, Math.min(60, Number(q.get("refresh") || 5)));
+  const scale = Math.max(.5, Math.min(3, Number(q.get("scale") || 1)));
+  const width = Math.max(350, Math.min(1400, Number(q.get("width") || 575)));
+  const x = Number(q.get("x") || 0), y = Number(q.get("y") || 0);
+  document.documentElement.style.setProperty("--score-width", width + "px");
+  document.documentElement.style.setProperty("--scale", scale);
+  document.documentElement.style.setProperty("--x", x + "px");
+  document.documentElement.style.setProperty("--y", y + "px");
+
+  const $ = id => document.getElementById(id);
+  const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+  function setLogo(id, url, fallback) {
+    const el = $(id);
+    if (url) {
+      el.outerHTML = '<img id="' + id + '" class="logo" src="' + esc(url) + '" alt="" onerror="this.outerHTML=\'<div id=&quot;' + id + '&quot; class=&quot;fallback&quot;>' + esc(fallback) + '</div>\'">';
+    } else {
+      el.outerHTML = '<div id="' + id + '" class="fallback">' + esc(fallback) + '</div>';
+    }
+  }
+
+  function scoreValue(match, side) {
+    const live = match["live_" + side];
+    const finalScore = match["fs_" + side];
+    const status = String(match.status || "").toLowerCase();
+    const isLive = /live|playing| käynnissä|käynnissä/.test(status) || String(match.live_timer_on) === "1";
+    const value = isLive && live !== "" && live != null ? live : (finalScore !== "" && finalScore != null ? finalScore : live);
+    return value == null || value === "" ? "0" : String(value);
+  }
+
+  function displayClock(match) {
+    const live = match.live_time_mmss || match.live_time || "";
+    if (live) return String(live).replace(/^(\d{1,2}):(\d{2}):\d{2}$/, "$1:$2");
+    if (match.status === "Played") return "FT";
+    if (match.status === "Live" || match.status === "Playing") return "LIVE";
+    return match.time ? String(match.time).slice(0,5) : "--:--";
+  }
+
+  function render(match) {
+    $("teamA").textContent = match.team_A_name || match.club_A_name || "KOTI";
+    $("teamB").textContent = match.team_B_name || match.club_B_name || "VIERAS";
+    $("score").textContent = scoreValue(match,"A") + " – " + scoreValue(match,"B");
+    $("status").textContent = match.status === "Played" ? "LOPPUTULOS" :
+      (/live|playing/i.test(String(match.status || "")) ? "LIVE" : (match.status || "OTTELU"));
+    $("clock").textContent = displayClock(match);
+    $("competition").textContent = match.competition_name || match.category_name || "PALLOLIITTO";
+    $("venue").textContent = [match.venue_name, match.venue_city_name].filter(Boolean).join(" · ");
+    setLogo("logoA", match.club_A_crest, "A");
+    setLogo("logoB", match.club_B_crest, "B");
+    $("error").classList.add("hidden");
+  }
+
+  async function update() {
+    try {
+      if (!matchInput) throw new Error("Ottelutunnus puuttuu. Lisää URL-osoitteeseen ?match_id=4412568");
+      const match = await window.PalloliittoAPI.getMatch(matchInput);
+      render(match);
+    } catch (error) {
+      $("error").textContent = "Taso API: " + (error?.message || String(error));
+      $("error").classList.remove("hidden");
+    }
+  }
+  update();
+  setInterval(update, refreshSeconds * 1000);
+})();
+</script>
+</body>
+</html>

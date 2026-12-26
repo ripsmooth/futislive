@@ -1,0 +1,26 @@
+# Palloliitto-jalkapallografiikat – ensimmäinen versio
+
+## Sisältö
+- `football-api.js`: suora selainhaku Palloliiton Taso / TorneoPal `getMatch`-rajapintaan.
+- `football-tulostaulu.html`: ensimmäinen OBS-selainlähteeseen tarkoitettu tulostaulu.
+
+## Käyttö
+Julkaise molemmat tiedostot samaan GitHub Pages -kansioon. Lisää OBS Browser Source -osoitteeksi esimerkiksi:
+
+`https://KÄYTTÄJÄ.github.io/REPO/football-tulostaulu.html?match_id=4412568`
+
+Parametrit:
+- `match_id`: ottelutunnus tai Tason ottelulinkki
+- `refresh`: päivitysväli sekunteina (oletus 5, sallittu 3–60)
+- `scale`: skaalaus (oletus 1)
+- `width`: tulostaulun leveys pikseleinä (oletus 575)
+- `x`, `y`: sijainti selaimen lähteen sisällä pikseleinä
+
+Esimerkki:
+`football-tulostaulu.html?match_id=4412568&refresh=5&scale=1&width=575`
+
+## Huomioita
+- Hash muodostetaan selaimessa Web Crypto APIlla.
+- API:n Accept-otsake ja hash-siemen perustuvat käyttäjän Palloliiton selaimesta tarkistamiin tietoihin.
+- Tämä versio käyttää `getMatch`-vastausta. Live-tuloksen ja kellon tarkempi logiikka voidaan täsmentää testien perusteella.
+- GitHub Pages edellyttää HTTPS-yhteyttä Web Crypto APIa varten.
