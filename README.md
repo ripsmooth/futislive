@@ -138,3 +138,16 @@ Grafiikkaohjaussivulla on nyt erilliset sarjataulukon asetteluasetukset. Sarjata
 ## Tulostaulun punaiset kortit (v1.5)
 
 Tulostaulu näyttää punaisen kortin merkin kyseisen joukkueen puolella tuloslukeman vieressä. Jos joukkueella on useita ulosajoja, merkin yhteydessä näytetään lukumäärä. Tunnistus käyttää `getMatch`-vastauksen `bookings`- ja `events`-tietoja: suorat punaiset/ulosajot tunnistetaan tapahtumakoodin tai kuvauksen perusteella, ja saman pelaajan kaksi erillistä varoitusta tulkitaan yhdeksi ulosajoksi. Tavallinen yksittäinen varoitus ei näy tulostaulussa.
+
+
+## v1.6 – Jatkuvasti etenevä pelikello
+
+Tulostaulun pelikello ei enää odota seuraavaa API-vastausta ennen näytön päivittämistä. Se etenee selaimessa sekunti sekunnilta ja synkronoituu taustalla Tason `live_time_mmss`-, `live_time`- ja `live_timer_on`-tietojen perusteella.
+
+- Kello käynnistyy, kun ottelu on live-tilassa ja Taso ilmoittaa pelikellon käyvän.
+- Kello pysähtyy, kun `live_timer_on` on pois päältä (esimerkiksi puoliajalla tai muussa kellon pysäytyksessä).
+- Ottelun päätyttyä näytetään `FT`.
+- Pienet synkronointierot korjataan vähitellen, jotta lukema ei hypi API-haun yhteydessä. Suuri ero tai kellon käynnistys/pysäytys synkronoidaan suoraan Tason ilmoittamaan aikaan.
+- Jos verkkoyhteys katkeaa hetkeksi, kello jatkaa viimeisestä tunnetusta ajasta; se korjataan, kun API-yhteys palautuu.
+
+Tason hakuväli määräytyy edelleen tulostaulun `refresh`-parametrista (oletus 5 sekuntia, minimi 3 sekuntia). Näytön pelikello päivittyy paikallisesti 250 millisekunnin välein, joten sekuntilukema vaihtuu normaalisti kerran sekunnissa.

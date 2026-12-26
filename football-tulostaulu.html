@@ -81,12 +81,158 @@ body{font-family:Arial,Helvetica,sans-serif;color:var(--white);font-variant-nume
     return value == null || value === "" ? "0" : String(value);
   }
 
-  function displayClock(match) {
-    const live = match.live_time_mmss || match.live_time || "";
-    if (live) return String(live).replace(/^(\d{1,2}):(\d{2}):\d{2}$/, "$1:$2");
-    if (match.status === "Played") return "FT";
-    if (match.status === "Live" || match.status === "Playing") return "LIVE";
-    return match.time ? String(match.time).slice(0,5) : "--:--";
+  // Pelikelloa näytetään paikallisesti sekunti sekunnilta. Taso toimii
+  // taustalla synkronointilähteenä; pieni aikaero tasataan pehmeästi ilman hyppyä.
+  const clockState = {
+    baseSeconds: null,
+    anchorMs: 0,
+    running: false,
+    correctionSeconds: 0,
+    correctionStartMs: 0,
+    correctionDurationMs: 0,
+    finished: false,
+    fallback: "--:--"
+  };
+  let latestMatch = null;
+
+  function parseClockSeconds(value) {
+    if (value === undefined || value === null || String(value).trim() === "") return null;
+    const raw = String(value).trim();
+    if (/^\d+$/.test(raw)) return Number(raw) * 60; // pelkkä minuuttiluku
+    const parts = raw.split(":");
+    if (parts.length === 2 && parts.every(part => /^\d+$/.test(part))) {
+      return Number(parts[0]) * 60 + Number(parts[1]);
+    }
+    if (parts.length === 3 && parts.every(part => /^\d+$/.test(part))) {
+      return Number(parts[0]) * 3600 + Number(parts[1]) * 60 + Number(parts[2]);
+    }
+    return null;
+  }
+
+  function matchClockSeconds(match) {
+    return parseClockSeconds(match.live_time_mmss) ??
+      parseClockSeconds(match.live_time) ??
+      parseClockSeconds(match.live_minutes);
+  }
+
+  function matchIsFinished(match) {
+    return /^(played|finished|ended|completed|final|lopputulos)$/i.test(String(match.status || "").trim());
+  }
+
+  function matchIsLive(match) {
+    return /live|playing|käynnissä|in.?progress/i.test(String(match.status || ""));
+  }
+
+  function timerIsRunning(match, serverSeconds) {
+    const raw = match.live_timer_on;
+    if (raw !== undefined && raw !== null && String(raw).trim() !== "") {
+      return ["1", "true", "yes", "on"].includes(String(raw).trim().toLowerCase());
+    }
+    return matchIsLive(match) && (serverSeconds !== null || clockState.baseSeconds !== null);
+  }
+
+  function currentClockSeconds(now = Date.now()) {
+    if (clockState.baseSeconds === null) return null;
+    const elapsed = clockState.running ? Math.max(0, now - clockState.anchorMs) / 1000 : 0;
+    let correction = 0;
+    if (clockState.running && clockState.correctionSeconds) {
+      const progress = Math.max(0, Math.min(1,
+        (now - clockState.correctionStartMs) / clockState.correctionDurationMs
+      ));
+      correction = clockState.correctionSeconds * progress;
+    }
+    return Math.max(0, clockState.baseSeconds + elapsed + correction);
+  }
+
+  function setClockFromServer(serverSeconds, shouldRun) {
+    const now = Date.now();
+    const current = currentClockSeconds(now);
+
+    if (serverSeconds === null) {
+      if (shouldRun && clockState.baseSeconds === null) {
+        clockState.baseSeconds = 0;
+        clockState.anchorMs = now;
+      } else if (!shouldRun && current !== null) {
+        clockState.baseSeconds = current;
+        clockState.anchorMs = now;
+      }
+      clockState.running = shouldRun;
+      clockState.correctionSeconds = 0;
+      clockState.correctionStartMs = now;
+      clockState.correctionDurationMs = 0;
+      return;
+    }
+
+    // Ensimmäinen synkronointi tai kellon pysähtyminen/käynnistyminen:
+    // käytetään Tason aikaa lähtöarvona.
+    if (current === null || shouldRun !== clockState.running) {
+      clockState.baseSeconds = serverSeconds;
+      clockState.anchorMs = now;
+      clockState.correctionSeconds = 0;
+      clockState.correctionStartMs = now;
+      clockState.correctionDurationMs = 0;
+    } else if (shouldRun) {
+      const difference = serverSeconds - current;
+      const hardResyncLimit = Math.max(12, refreshSeconds * 2 + 2);
+      if (Math.abs(difference) > hardResyncLimit) {
+        // Iso ero tarkoittaa yleensä myöhäistä ensihavaintoa tai kellon resetointia.
+        clockState.baseSeconds = serverSeconds;
+        clockState.anchorMs = now;
+        clockState.correctionSeconds = 0;
+        clockState.correctionStartMs = now;
+        clockState.correctionDurationMs = 0;
+      } else {
+        // Pienet erot korjataan kellon käyntinopeutta hieman muuttamalla,
+        // ei hyppäyttämällä näkyvää lukemaa taakse- tai eteenpäin.
+        clockState.baseSeconds = current;
+        clockState.anchorMs = now;
+        clockState.correctionSeconds = difference;
+        clockState.correctionStartMs = now;
+        clockState.correctionDurationMs = Math.max(refreshSeconds * 1000, Math.abs(difference) * 2000);
+      }
+    } else {
+      // Puoliajalla ja muissa pysäytyksissä näytetään Tason ilmoittama tarkka aika.
+      clockState.baseSeconds = serverSeconds;
+      clockState.anchorMs = now;
+      clockState.correctionSeconds = 0;
+      clockState.correctionStartMs = now;
+      clockState.correctionDurationMs = 0;
+    }
+
+    clockState.running = shouldRun;
+  }
+
+  function formatClock(seconds) {
+    const wholeSeconds = Math.max(0, Math.floor(seconds + 0.001));
+    const minutes = Math.floor(wholeSeconds / 60);
+    const remainder = wholeSeconds % 60;
+    return String(minutes).padStart(2, "0") + ":" + String(remainder).padStart(2, "0");
+  }
+
+  function staticClockLabel(match) {
+    if (matchIsFinished(match)) return "FT";
+    if (matchIsLive(match)) return "LIVE";
+    return match.time ? String(match.time).slice(0, 5) : "--:--";
+  }
+
+  function syncClock(match) {
+    latestMatch = match;
+    const seconds = matchClockSeconds(match);
+    const finished = matchIsFinished(match);
+    const running = !finished && timerIsRunning(match, seconds);
+    clockState.finished = finished;
+    clockState.fallback = staticClockLabel(match);
+    setClockFromServer(seconds, running);
+  }
+
+  function renderClock() {
+    if (!latestMatch) return;
+    if (clockState.finished) {
+      $("clock").textContent = "FT";
+      return;
+    }
+    const seconds = currentClockSeconds();
+    $("clock").textContent = seconds === null ? clockState.fallback : formatClock(seconds);
   }
 
   // Tason palauttaa korttitapahtumat ensisijaisesti bookings-taulukossa.
@@ -183,9 +329,10 @@ body{font-family:Arial,Helvetica,sans-serif;color:var(--white);font-variant-nume
     const redCards = getRedCardCounts(match);
     renderRedCards("cardsA", redCards.A, teamAName);
     renderRedCards("cardsB", redCards.B, teamBName);
-    $("status").textContent = match.status === "Played" ? "LOPPUTULOS" :
-      (/live|playing/i.test(String(match.status || "")) ? "LIVE" : (match.status || "OTTELU"));
-    $("clock").textContent = displayClock(match);
+    $("status").textContent = matchIsFinished(match) ? "LOPPUTULOS" :
+      ((matchIsLive(match) || timerIsRunning(match, matchClockSeconds(match))) ? "LIVE" : (match.status || "OTTELU"));
+    syncClock(match);
+    renderClock();
     $("competition").textContent = match.competition_name || match.category_name || "PALLOLIITTO";
     $("venue").textContent = [match.venue_name, match.venue_city_name].filter(Boolean).join(" · ");
     setLogo("logoA", match.club_A_crest, "A");
@@ -193,18 +340,26 @@ body{font-family:Arial,Helvetica,sans-serif;color:var(--white);font-variant-nume
     $("error").classList.add("hidden");
   }
 
+  let updateInFlight = false;
   async function update() {
+    if (updateInFlight) return;
+    updateInFlight = true;
     try {
       if (!matchInput) throw new Error("Ottelutunnus puuttuu. Lisää URL-osoitteeseen ?match_id=4412568");
       const match = await window.PalloliittoAPI.getMatch(matchInput);
       render(match);
     } catch (error) {
+      // Jos yhteys pätkäisee, paikallinen pelikello jatkaa viimeisimmästä tunnetusta ajasta.
       $("error").textContent = "Taso API: " + (error?.message || String(error));
       $("error").classList.remove("hidden");
+    } finally {
+      updateInFlight = false;
     }
   }
   update();
   setInterval(update, refreshSeconds * 1000);
+  // Näyttö päivittyy paikallisesti 4 kertaa sekunnissa, tekstin vaihtuessa sekunnin välein.
+  setInterval(renderClock, 250);
 })();
 </script>
 </body>
