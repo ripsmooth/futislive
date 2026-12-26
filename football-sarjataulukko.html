@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Palloliitto · Sarjataulukko</title>
+<script src="football-api.js"></script>
+<style>
+:root{color-scheme:dark;font-family:Arial,Helvetica,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;min-height:100%;background:transparent;color:#f4f7f9}
+body{padding:10px}
+#graphic{width:100%;max-width:1100px;margin:0 auto;background:#101b24;border:1px solid #344957;border-radius:12px;overflow:hidden;box-shadow:0 8px 26px #0005}
+.top{padding:15px 19px 12px;background:linear-gradient(110deg,#172b38,#101b24);border-bottom:2px solid #e8c547}
+.kicker{font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:#e8c547;font-weight:800;margin-bottom:5px}
+h1{font-size:clamp(18px,3vw,27px);line-height:1.1;margin:0;font-weight:900}
+.meta{font-size:12px;color:#a9bac5;margin-top:6px}
+.table-wrap{padding:8px 12px 12px;overflow:hidden}
+table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:clamp(10px,1.35vw,15px);font-variant-numeric:tabular-nums}
+th{padding:9px 5px;text-align:right;color:#9eb0bd;font-size:.78em;text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid #405563}
+th:nth-child(2),td:nth-child(2){text-align:left;width:42%}
+th:first-child,td:first-child{width:5%;text-align:center}
+td{padding:8px 5px;text-align:right;border-bottom:1px solid #263a47;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff08}
+tbody tr.featured{background:#e8c5471c;box-shadow:inset 3px 0 #e8c547}
+tbody tr.featured td:nth-child(2){color:#ffe27a;font-weight:900}
+td.rank{color:#92a7b5;font-weight:700}
+td.points{font-weight:900;color:#f3d45a}
+.foot{padding:0 18px 12px;color:#8094a2;font-size:10px;display:flex;justify-content:space-between;gap:12px}
+#status{padding:18px;color:#aebdc8;font-size:13px;text-align:center}
+#error{color:#ff9a9a}
+@media(max-width:520px){body{padding:0}#graphic{border-radius:0;border-left:0;border-right:0}.top{padding:12px}.table-wrap{padding:5px 5px 9px}td{padding:7px 2px}th{padding:7px 2px}th:nth-child(2),td:nth-child(2){width:39%}.foot{padding:0 10px 10px}}
+</style>
+</head>
+<body>
+<section id="graphic">
+  <header class="top">
+    <div class="kicker">Sarjataulukko</div>
+    <h1 id="title">Ottelun sarja</h1>
+    <div class="meta" id="meta">Haetaan ottelun tietoja…</div>
+  </header>
+  <div id="status">Haetaan sarjataulukkoa…</div>
+  <div class="table-wrap" id="tableWrap" hidden>
+    <table aria-label="Sarjataulukko">
+      <thead><tr><th>#</th><th>Joukkue</th><th>O</th><th>V</th><th>T</th><th>H</th><th>M</th><th>P</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <div class="foot"><span id="updated"></span><span>O = ottelut · V = voitot · T = tasapelit · H = häviöt · P = pisteet</span></div>
+</section>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  const matchId = params.get("match_id");
+  const refresh = Math.max(5, Math.min(120, Number(params.get("refresh")) || 30));
+  const width = Math.max(350, Math.min(1400, Number(params.get("width")) || 900));
+  const scale = Math.max(.5, Math.min(3, Number(params.get("scale")) || 1));
+  $("graphic").style.width = width + "px";
+  $("graphic").style.zoom = scale;
+
+  let match = null;
+  let timer = null;
+  const esc = value => String(value ?? "–").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const val = (obj, keys) => { for (const k of keys) if (obj?.[k] !== undefined && obj[k] !== null && obj[k] !== "") return obj[k]; return "–"; };
+
+  function showError(message) {
+    $("status").hidden = false;
+    $("status").innerHTML = '<span id="error">' + esc(message) + '</span>';
+    $("tableWrap").hidden = true;
+  }
+  async function loadTable() {
+    try {
+      if (!match) {
+        if (!matchId) throw new Error("Ottelutunnus puuttuu linkistä.");
+        match = await PalloliittoAPI.getMatch(matchId);
+        $("title").textContent = match.competition_name || match.category_name || "Ottelun sarjataulukko";
+        $("meta").textContent = [match.category_name, match.group_name].filter(Boolean).join(" · ");
+      }
+      const data = await PalloliittoAPI.getGroup(match.competition_id, match.category_id, match.group_id);
+      const teams = data?.group?.teams || data?.data?.group?.teams || data?.teams || [];
+      if (!Array.isArray(teams) || !teams.length) throw new Error("Sarjataulukkoa ei löytynyt tämän ottelun sarjasta.");
+      const playing = [match.team_A_id, match.team_B_id].filter(Boolean).map(String);
+      const sorted = [...teams].sort((a,b) => Number(a.current_standing || 999) - Number(b.current_standing || 999));
+      $("rows").innerHTML = sorted.map((t,i) => {
+        const featured = playing.includes(String(t.team_id || ""));
+        const goals = esc(val(t,["goals_for"])) + "–" + esc(val(t,["goals_against"]));
+        return `<tr class="${featured ? "featured" : ""}">
+          <td class="rank">${esc(val(t,["current_standing"])) === "–" ? i+1 : esc(t.current_standing)}</td>
+          <td title="${esc(t.team_name)}">${esc(t.team_name)}</td>
+          <td>${esc(val(t,["matches_played"]))}</td>
+          <td>${esc(val(t,["matches_won"]))}</td>
+          <td>${esc(val(t,["matches_tied","matches_drawn"]))}</td>
+          <td>${esc(val(t,["matches_lost"]))}</td>
+          <td>${goals}</td>
+          <td class="points">${esc(val(t,["points"]))}</td>
+        </tr>`;
+      }).join("");
+      $("status").hidden = true;
+      $("tableWrap").hidden = false;
+      $("updated").textContent = "Päivitetty " + new Date().toLocaleTimeString("fi-FI",{hour:"2-digit",minute:"2-digit"});
+    } catch (error) {
+      showError(error.message || String(error));
+    }
+  }
+  loadTable();
+  timer = setInterval(loadTable, refresh * 1000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) loadTable(); });
+})();
+</script>
+</body>
+</html>

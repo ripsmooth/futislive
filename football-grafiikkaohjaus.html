@@ -102,6 +102,12 @@ footer{font-size:11px;color:#718796;margin-top:22px}
       <div class="urlrow"><input readonly aria-label="Maalintekijöiden OBS-linkki" placeholder="Linkkiä ei ole vielä luotu"><button class="copy" disabled>Kopioi</button></div>
       <div class="actions"><button class="make">Luo linkki</button><button class="secondary open" disabled>Avaa esikatselu</button></div>
     </article>
+    <article class="graphic" data-page="football-sarjataulukko.html">
+      <div class="graphic-head"><h3>Sarjataulukko</h3><span class="status">Ottelun sarja</span></div>
+      <p>Ottelun sarjan koko sarjataulukko. Ottelun joukkueet korostetaan.</p>
+      <div class="urlrow"><input readonly aria-label="Sarjataulukon OBS-linkki" placeholder="Linkkiä ei ole vielä luotu"><button class="copy" disabled>Kopioi</button></div>
+      <div class="actions"><button class="make">Luo linkki</button><button class="secondary open" disabled>Avaa esikatselu</button></div>
+    </article>
     <article class="graphic" data-page="football-ottelutapahtumat.html">
       <div class="graphic-head"><h3>Ottelutapahtumat</h3><span class="status">Tapahtumat</span></div>
       <p>Maalit, varoitukset, ulosajot ja vaihdot.</p>
@@ -181,7 +187,7 @@ footer{font-size:11px;color:#718796;margin-top:22px}
       if (!matchId) throw new Error("Hae ensin ottelun tiedot.");
       getSettings();
       cards.forEach(makeUrl);
-      message("Kaikkien neljän grafiikan linkit luotu.", "good");
+      message("Kaikkien grafiikoiden linkit luotu.", "good");
     } catch(error) { message(error.message || String(error), "bad"); }
   });
   cards.forEach(card => {

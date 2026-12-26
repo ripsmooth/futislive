@@ -73,3 +73,8 @@ Ottelutietokeskukseen lisättiin Joukkuehistoria-välilehti. Se hakee `getMatch`
 - Ottelulista: päivämäärä, vastustaja, tulos ja ottelun tila.
 - Yhteenveto: ottelut, voitot, tasapelit, tappiot sekä tehdyt/päästetyt maalit.
 - Historia rajautuu tässä vaiheessa nykyisen ottelun kilpailuun, sarjaan ja lohkoon.
+
+
+### Sarjataulukko-grafiikka
+
+`football-sarjataulukko.html` hakee ottelun tiedoista kilpailun, kategorian ja lohkon tunnisteet ja näyttää kyseisen lohkon sarjataulukon. Ottelun molemmat joukkueet korostetaan. Grafiikka päivittyy oletuksena 30 sekunnin välein ja toimii linkillä `?match_id=OTTELUTUNNUS&refresh=30&width=900&scale=1`.
