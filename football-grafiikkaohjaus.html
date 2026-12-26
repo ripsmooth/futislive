@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Palloliitto · Grafiikkaohjaus</title>
+<script src="football-api.js"></script>
+<style>
+:root{color-scheme:dark;font-family:Arial,Helvetica,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#0d151d;color:#f3f6f8}
+main{max-width:1180px;margin:0 auto;padding:26px 20px 50px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:22px}
+h1{font-size:29px;margin:0 0 7px;letter-spacing:-.4px}
+h2{font-size:17px;margin:0 0 15px}
+p{line-height:1.5}
+.intro{color:#aebdca;margin:0;max-width:700px}
+.tag{background:#233746;border:1px solid #385366;color:#dce7ef;padding:7px 11px;border-radius:20px;font-size:12px;white-space:nowrap}
+.panel{background:#172530;border:1px solid #2e4352;border-radius:13px;padding:19px;margin:15px 0}
+label{display:block;font-weight:700;font-size:12px;color:#c5d1da;margin:0 0 7px}
+input,select{width:100%;padding:12px;border:1px solid #425a6c;border-radius:8px;background:#0c161e;color:#fff;font:inherit;min-width:0}
+button{border:0;border-radius:8px;padding:11px 15px;font-weight:800;cursor:pointer;background:#e8c547;color:#101820}
+button.secondary{background:#304858;color:#fff}
+button.ghost{background:transparent;border:1px solid #496174;color:#dce7ef}
+button:disabled{opacity:.55;cursor:wait}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.match-grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:13px}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}
+#message{font-size:13px;min-height:20px;margin-top:12px;color:#b9c7d1}
+.good{color:#7de0a1!important}.bad{color:#ff9292!important}
+.match-summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:15px}
+.pill{display:inline-block;border-radius:20px;background:#243b49;padding:6px 10px;font-size:12px;color:#dce8ef}
+.score{font-size:19px;font-weight:900;color:#f3d45a}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.graphic{background:#101b24;border:1px solid #2e4352;border-radius:11px;padding:16px;min-width:0}
+.graphic-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:7px}
+.graphic h3{margin:0;font-size:16px}
+.graphic p{font-size:12px;color:#9fb0bd;margin:0 0 13px;min-height:36px}
+.status{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:#8da2b1}
+.urlrow{display:flex;gap:7px;margin:8px 0}
+.urlrow input{font-size:11px;padding:9px}
+.urlrow button{padding:9px 11px;font-size:12px;white-space:nowrap}
+.settings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.note{font-size:12px;color:#91a4b2;line-height:1.5;margin:12px 0 0}
+#matchSummary{display:none}
+footer{font-size:11px;color:#718796;margin-top:22px}
+@media(max-width:800px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.match-grid{grid-template-columns:1fr 1fr}.match-grid>div:first-child{grid-column:1/-1}}
+@media(max-width:560px){main{padding:17px 12px 35px}header{display:block}header .tag{display:inline-block;margin-top:12px}.cards,.settings,.grid,.match-grid{grid-template-columns:1fr}.match-grid>div:first-child{grid-column:auto}.urlrow{display:block}.urlrow button{margin-top:7px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <h1>Jalkapallon grafiikkaohjaus</h1>
+    <p class="intro">Yksi hallintasivu ottelun valintaan ja kaikkien Palloliitto-grafiikoiden OBS-linkkien muodostamiseen.</p>
+  </div>
+  <span class="tag">Palloliitto · Taso / TorneoPal</span>
+</header>
+
+<section class="panel">
+  <h2>1. Valitse ottelu</h2>
+  <label for="matchUrl">Tason ottelulinkki tai ottelutunnus</label>
+  <input id="matchUrl" placeholder="Liitä esimerkiksi https://tulospalvelu.palloliitto.fi/match/1234567/">
+  <div class="actions">
+    <button id="load">Hae ottelun tiedot</button>
+    <button id="clear" class="secondary">Tyhjennä</button>
+  </div>
+  <div id="message" aria-live="polite">Liitä ottelulinkki ja hae tiedot.</div>
+  <div id="matchSummary" class="match-summary"></div>
+</section>
+
+<section class="panel">
+  <h2>2. Yleiset asetukset</h2>
+  <div class="settings">
+    <div><label for="refresh">Tietojen päivitysväli (s)</label><input id="refresh" type="number" min="3" max="60" value="5"></div>
+    <div><label for="width">Grafiikan leveys (px)</label><input id="width" type="number" min="350" max="1400" value="575"></div>
+    <div><label for="scale">Skaalaus</label><input id="scale" type="number" min=".5" max="3" step=".1" value="1"></div>
+  </div>
+  <p class="note">Asetukset koskevat kaikkia alla olevia grafiikoita. Voit muodostaa linkit yksitellen tai luoda kaikki kerralla.</p>
+  <div class="actions"><button id="generateAll">Luo kaikkien grafiikoiden linkit</button></div>
+</section>
+
+<section class="panel">
+  <h2>3. Grafiikat ja OBS-linkit</h2>
+  <div class="cards" id="graphics">
+    <article class="graphic" data-page="football-tulostaulu.html">
+      <div class="graphic-head"><h3>Tulostaulu</h3><span class="status">Päätulosgrafiikka</span></div>
+      <p>Joukkueet, maalitilanne ja ottelun tila.</p>
+      <div class="urlrow"><input readonly aria-label="Tulostaulun OBS-linkki" placeholder="Linkkiä ei ole vielä luotu"><button class="copy" disabled>Kopioi</button></div>
+      <div class="actions"><button class="make">Luo linkki</button><button class="secondary open" disabled>Avaa esikatselu</button></div>
+    </article>
+    <article class="graphic" data-page="football-kokoonpanot.html">
+      <div class="graphic-head"><h3>Kokoonpanot</h3><span class="status">Joukkueet</span></div>
+      <p>Molempien joukkueiden pelaajat ja pelinumerot.</p>
+      <div class="urlrow"><input readonly aria-label="Kokoonpanojen OBS-linkki" placeholder="Linkkiä ei ole vielä luotu"><button class="copy" disabled>Kopioi</button></div>
+      <div class="actions"><button class="make">Luo linkki</button><button class="secondary open" disabled>Avaa esikatselu</button></div>
+    </article>
+    <article class="graphic" data-page="football-maalintekijat.html">
+      <div class="graphic-head"><h3>Maalintekijät</h3><span class="status">Maalit</span></div>
+      <p>Otteluun kirjatut maalit, pelaajat ja peliajat.</p>
+      <div class="urlrow"><input readonly aria-label="Maalintekijöiden OBS-linkki" placeholder="Linkkiä ei ole vielä luotu"><button class="copy" disabled>Kopioi</button></div>
+      <div class="actions"><button class="make">Luo linkki</button><button class="secondary open" disabled>Avaa esikatselu</button></div>
+    </article>
+    <article class="graphic" data-page="football-ottelutapahtumat.html">
+      <div class="graphic-head"><h3>Ottelutapahtumat</h3><span class="status">Tapahtumat</span></div>
+      <p>Maalit, varoitukset, ulosajot ja vaihdot.</p>
+      <div class="urlrow"><input readonly aria-label="Ottelutapahtumien OBS-linkki" placeholder="Linkkiä ei ole vielä luotu"><button class="copy" disabled>Kopioi</button></div>
+      <div class="actions"><button class="make">Luo linkki</button><button class="secondary open" disabled>Avaa esikatselu</button></div>
+    </article>
+  </div>
+  <p class="note">Kopioi OBS-linkki ja lisää se OBS:ään selainlähteen URL-osoitteeksi. Grafiikkaohjaussivu ei vielä käynnistä tai piilota OBS-lähteitä etänä; se hallitsee otteluvalintaa ja linkkien muodostamista.</p>
+</section>
+<footer>Staattinen selainpohjainen toteutus · toimii GitHub Pagesissa HTTPS-yhteydellä.</footer>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let matchId = "";
+  let matchData = null;
+  const cards = [...document.querySelectorAll(".graphic")];
+
+  function message(text, kind="") {
+    $("message").textContent = text;
+    $("message").className = kind;
+  }
+  function getSettings() {
+    const refresh = Number($("refresh").value);
+    const width = Number($("width").value);
+    const scale = Number($("scale").value);
+    if (!Number.isInteger(refresh) || refresh < 3 || refresh > 60) throw new Error("Päivitysvälin pitää olla 3–60 sekuntia.");
+    if (!Number.isInteger(width) || width < 350 || width > 1400) throw new Error("Leveyden pitää olla 350–1400 pikseliä.");
+    if (!Number.isFinite(scale) || scale < .5 || scale > 3) throw new Error("Skaalauksen pitää olla 0,5–3.");
+    return {refresh, width, scale};
+  }
+  function makeUrl(card) {
+    if (!matchId) throw new Error("Hae ensin ottelun tiedot.");
+    const s = getSettings();
+    const url = new URL(card.dataset.page, location.href);
+    url.search = new URLSearchParams({match_id:matchId,refresh:String(s.refresh),width:String(s.width),scale:String(s.scale)}).toString();
+    const field = card.querySelector("input");
+    field.value = url.href;
+    card.querySelector(".copy").disabled = false;
+    card.querySelector(".open").disabled = false;
+    return url.href;
+  }
+  function resetCards() {
+    cards.forEach(card => {
+      card.querySelector("input").value = "";
+      card.querySelector(".copy").disabled = true;
+      card.querySelector(".open").disabled = true;
+    });
+  }
+
+  $("load").addEventListener("click", async () => {
+    const button = $("load");
+    button.disabled = true;
+    $("matchSummary").style.display = "none";
+    matchData = null; matchId = ""; resetCards();
+    message("Haetaan ottelun tietoja…");
+    try {
+      matchId = window.PalloliittoAPI.extractMatchId($("matchUrl").value);
+      matchData = await window.PalloliittoAPI.getMatch(matchId);
+      const home = matchData.team_A_name || matchData.club_A_name || "Kotijoukkue";
+      const away = matchData.team_B_name || matchData.club_B_name || "Vierasjoukkue";
+      const summary = $("matchSummary");
+      summary.replaceChildren();
+      const teams = document.createElement("span"); teams.className="pill"; teams.textContent=home+" – "+away;
+      const score = document.createElement("span"); score.className="score"; score.textContent=(matchData.fs_A ?? "–")+" – "+(matchData.fs_B ?? "–");
+      const comp = document.createElement("span"); comp.className="pill"; comp.textContent=matchData.competition_name || matchData.category_name || "Ottelu "+matchId;
+      summary.append(teams,score,comp);
+      summary.style.display="flex";
+      message("Ottelu löytyi. Valitse haluamasi grafiikat.", "good");
+    } catch (error) {
+      message("Ottelun haku epäonnistui: "+(error.message || error), "bad");
+    } finally { button.disabled=false; }
+  });
+
+  $("generateAll").addEventListener("click", () => {
+    try {
+      if (!matchId) throw new Error("Hae ensin ottelun tiedot.");
+      getSettings();
+      cards.forEach(makeUrl);
+      message("Kaikkien neljän grafiikan linkit luotu.", "good");
+    } catch(error) { message(error.message || String(error), "bad"); }
+  });
+  cards.forEach(card => {
+    card.querySelector(".make").addEventListener("click", () => {
+      try { makeUrl(card); message(card.querySelector("h3").textContent+"-linkki luotu.", "good"); }
+      catch(error) { message(error.message || String(error), "bad"); }
+    });
+    card.querySelector(".copy").addEventListener("click", async () => {
+      const field=card.querySelector("input");
+      try { await navigator.clipboard.writeText(field.value); message("Linkki kopioitu leikepöydälle.", "good"); }
+      catch { field.focus(); field.select(); message("Kopiointi ei onnistunut automaattisesti. Linkki on valittu – kopioi Ctrl+C:llä."); }
+    });
+    card.querySelector(".open").addEventListener("click", () => {
+      const value=card.querySelector("input").value;
+      if(value) window.open(value,"_blank","noopener");
+    });
+  });
+  $("clear").addEventListener("click", () => {
+    $("matchUrl").value=""; $("matchSummary").replaceChildren(); $("matchSummary").style.display="none";
+    matchId=""; matchData=null; resetCards(); message("Otteluvalinta tyhjennetty.");
+  });
+})();
+</script>
+</body>
+</html>

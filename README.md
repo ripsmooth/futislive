@@ -40,3 +40,16 @@ Liitä Tason ottelulinkki ja paina **Hae ottelun tiedot**. Generaattori näyttä
 - `football-ottelutapahtumat.html`: näyttää viimeisimmät tapahtumat (maalit, varoitukset jne.).
 
 Linkkigeneraattorissa voi nyt valita neljästä grafiikasta. Kaikki käyttävät samaa `football-api.js`-rajapintaa.
+
+
+## Grafiikkaohjaussivu (uusi)
+Avaa:
+`https://KÄYTTÄJÄ.github.io/REPO/football-grafiikkaohjaus.html`
+
+Ohjaussivulla voit:
+1. liittää Tason ottelulinkin ja hakea ottelun tiedot,
+2. määrittää yhteiset päivitysvälin, leveyden ja skaalauksen,
+3. muodostaa kaikkien neljän grafiikan OBS-linkit kerralla tai yksitellen,
+4. kopioida linkit tai avata ne esikatseluun.
+
+Huomio: tämä ensimmäinen ohjaussivu muodostaa ja hallitsee grafiikkalinkkejä. Se ei vielä ohjaa OBS:n lähteiden näkyvyyttä etänä. Varsinainen OBS-etäohjaus voidaan lisätä myöhemmin erillisen integraation avulla.
