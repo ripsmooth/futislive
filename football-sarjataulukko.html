@@ -4,20 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Palloliitto · Sarjataulukko</title>
-<script src="football-api.js?v=1.1-20261226"></script>
+<script src="football-api.js?v=1.2-20261227"></script>
 <style>
 :root{
   --ink:#101820;--panel:#1b2a35;--accent:#e8c547;--white:#fff;--muted:#bdc7d0;
-  --scale:1;--scale-y:1;--gfx-width:1100px;--offset-x:0px;--offset-y:0px
+  --scale:1;--scale-y:1;--gfx-width:1100px;--offset-x:40px;--offset-y:45px
 }
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden}
 body{font-family:Arial,Helvetica,sans-serif;color:var(--white);font-variant-numeric:tabular-nums}
 .stage{
-  position:fixed;left:calc(50% + var(--offset-x));top:calc(50% + var(--offset-y));
+  position:fixed;left:var(--offset-x);top:var(--offset-y);
   width:var(--gfx-width);max-width:none;
-  transform:translate(-50%,-50%) scale(var(--scale),var(--scale-y));
-  transform-origin:center center;filter:drop-shadow(0 4px 8px rgba(0,0,0,.3))
+  transform:scale(var(--scale),var(--scale-y));
+  transform-origin:top left;filter:drop-shadow(0 4px 8px rgba(0,0,0,.3))
 }
 .heading{
   min-height:62px;display:flex;align-items:center;justify-content:space-between;gap:18px;
@@ -87,10 +87,15 @@ tbody tr.featured{background:#263b48;box-shadow:inset 4px 0 0 var(--accent)}
   const q = new URLSearchParams(location.search);
   const matchId = q.get("match_id") || q.get("ottelu") || "";
   const refreshMs = Math.max(10000, Math.min(120000, Number(q.get("refresh") || 30000)));
+  // Sama koko kuin Salibandy-TV:n sarjataulukossa:
+  // 1100 px perusleveys ja 1.5x oletusskaala.
+  // Sijainti vastaa Salibandy-TV:n tulostaulun ylävasenta ankkurointia.
   const width = Math.max(500, Math.min(2400, Number(q.get("width") || 1100)));
   const preferredScale = Math.max(.5, Math.min(2.5, Number(q.get("scale") || 1.5)));
-  const offsetX = Number.isFinite(Number(q.get("offsetX"))) ? Number(q.get("offsetX") || 0) : 0;
-  const offsetY = Number.isFinite(Number(q.get("offsetY"))) ? Number(q.get("offsetY") || 0) : 0;
+  const offsetX = q.has("offsetX") && Number.isFinite(Number(q.get("offsetX")))
+    ? Number(q.get("offsetX")) : 40;
+  const offsetY = q.has("offsetY") && Number.isFinite(Number(q.get("offsetY")))
+    ? Number(q.get("offsetY")) : 45;
   const requestedHeight = q.has("height") ? Math.max(40, Math.min(2160, Number(q.get("height")) || 40)) : null;
   let match = null;
   let busy = false;
@@ -297,8 +302,8 @@ tbody tr.featured{background:#263b48;box-shadow:inset 4px 0 0 var(--accent)}
     if (!naturalWidth || !naturalHeight) return;
     const desiredWidth = naturalWidth * preferredScale;
     const desiredHeight = naturalHeight * preferredScale * (requestedHeight ? requestedHeight/naturalHeight : 1);
-    const availableWidth = Math.max(120, window.innerWidth - 32 - Math.abs(offsetX)*2);
-    const availableHeight = Math.max(120, window.innerHeight - 32 - Math.abs(offsetY)*2);
+    const availableWidth = Math.max(120, window.innerWidth - 16 - Math.max(0, offsetX));
+    const availableHeight = Math.max(120, window.innerHeight - 16 - Math.max(0, offsetY));
     const autoFit = Math.min(1, availableWidth/desiredWidth, availableHeight/desiredHeight);
     document.documentElement.style.setProperty("--scale", String(preferredScale*autoFit));
     document.documentElement.style.setProperty("--scale-y", String(preferredScale*autoFit*(requestedHeight ? requestedHeight/naturalHeight : 1)));

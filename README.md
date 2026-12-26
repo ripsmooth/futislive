@@ -107,3 +107,17 @@ Sarjataulukon HTML sisältää nyt oman selainpuolen TorneoPal-apufunktion. Se e
 HTML lataa lisäksi API-aputiedoston versionumeroidulla URL:lla (`football-api.js?v=1.1-20261226`), jotta vanha selaimen välimuistiversio ei jää käyttöön.
 
 Hash muodostetaan Salibandy-/Basket-koodin kanssa samalla tavalla: endpoint + siemen + järjestyksessä annetut varsinaiset kyselyparametrit. Aikaleimaa ei lisätä hashin sisään.
+
+
+### v1.2 – Tulostaulun yläreuna-asettelu ja salibandyn sarjataulukon koko
+
+`football-sarjataulukko.html` käyttää nyt Salibandy-TV:n tulostaulun sijoitteluperiaatetta:
+- ankkurointi selainlähteen vasempaan yläkulmaan, ei näytön keskelle
+- oletussijainti `offsetX=40`, `offsetY=45`
+- sijainti on muutettavissa samoilla URL-parametreilla
+- perusleveys `width=1100` ja oletusskaala `scale=1.5`, kuten Salibandy-TV:n sarjataulukossa
+- selainlähteen koko sovitetaan automaattisesti käytettävissä olevaan tilaan, mutta grafiikka pysyy ylävasemmassa ankkurissa.
+
+Esimerkkejä:
+`football-sarjataulukko.html?match_id=4412568`
+`football-sarjataulukko.html?match_id=4412568&offsetX=40&offsetY=45&width=1100&scale=1.5`
